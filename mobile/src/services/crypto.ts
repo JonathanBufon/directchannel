@@ -3,11 +3,13 @@ import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { decodeUTF8 } from 'tweetnacl-util';
-import { api, API_URL } from './api';
+import { ApiScope, sessionScope, API_URL } from './api';
 import { ApiError } from './http';
 import { getAuthToken, getUserProfile } from './storage';
 import {
     decodeBase64,
+    createIdentity,
+    publicKeys,
     encodeBase64,
     Identity,
     openMessage,
@@ -37,12 +39,11 @@ export function getIdentity(id: number): Promise<Identity> {
     if (pending) return pending;
     const operation = (async () => {
         const stored = await SecureStore.getItemAsync(identityKey(String(id)));
-        if (stored) return JSON.parse(stored) as Identity;
-        const pair = nacl.box.keyPair();
-        const identity = {
-            publicKey: encodeBase64(pair.publicKey),
-            secretKey: encodeBase64(pair.secretKey),
-        };
+        const previous = stored ? JSON.parse(stored) : undefined;
+        if (previous?.signingSeed) return previous as Identity;
+        const identity = previous
+            ? createIdentity(decodeBase64(previous.secretKey))
+            : createIdentity();
         await SecureStore.setItemAsync(
             identityKey(String(id)),
             JSON.stringify(identity),
@@ -55,28 +56,27 @@ export function getIdentity(id: number): Promise<Identity> {
     identitiesInFlight.set(id, operation);
     return operation;
 }
-const initialization = new Map<number, Promise<void>>();
-export async function initializeIdentity(): Promise<void> {
-    const id = await currentUserId();
-    const pending = initialization.get(id);
+const initialization = new Map<string, Promise<void>>();
+export async function initializeIdentity(context?: ApiScope): Promise<void> {
+    const scope = context ?? (await sessionScope());
+    const id = scope.userId;
+    const pending = initialization.get(scope.token);
     if (pending) return pending;
     const operation = (async () => {
-        const token = await getAuthToken(),
-            identity = await getIdentity(id);
+        const identity = await getIdentity(id);
         try {
-            const current = await api.publicKey(id);
+            const current = await scope.api.publicKey(id);
             if (current.public_payload === identity.publicKey) return;
         } catch (error) {
             if (!(error instanceof ApiError) || error.status !== 404)
                 throw error;
         }
-        if (token !== (await getAuthToken()) || id !== (await currentUserId()))
-            throw new Error('A sessão mudou. Entre novamente.');
-        await api.publishKey(identity.publicKey);
+        await scope.assertCurrent();
+        await scope.api.publishKey(identity.publicKey);
     })().finally(() => {
-        initialization.delete(id);
+        initialization.delete(scope.token);
     });
-    initialization.set(id, operation);
+    initialization.set(scope.token, operation);
     return operation;
 }
 export class KeyChangedError extends Error {
@@ -90,12 +90,14 @@ export async function trustedKey(
     userId: number,
     acceptChange = false,
     expectedKey?: string,
+    context?: ApiScope,
 ): Promise<string> {
-    const me = await currentUserId();
+    const scope = context ?? (await sessionScope());
+    const me = scope.userId;
     if (userId === me) return (await getIdentity(me)).publicKey;
     let current;
     try {
-        current = await api.publicKey(userId);
+        current = await scope.api.publicKey(userId);
     } catch (error) {
         if (error instanceof ApiError && error.status === 404)
             throw new Error(
@@ -103,12 +105,7 @@ export async function trustedKey(
             );
         throw error;
     }
-    if (
-        decodeBase64(current.public_payload).length !== nacl.box.publicKeyLength
-    )
-        throw new Error(
-            'A chave pública do contato usa um formato incompatível.',
-        );
+    publicKeys(current.public_payload);
     if (expectedKey && current.public_payload !== expectedKey)
         throw new Error(
             'A chave mudou durante a verificação. Atualize o código e compare novamente.',
@@ -123,6 +120,7 @@ export async function trustedKey(
         !acceptChange
     )
         throw new KeyChangedError(userId);
+    await scope.assertCurrent();
     if (pins[pins.length - 1] !== current.public_payload)
         await AsyncStorage.setItem(
             storageKey,
@@ -134,14 +132,19 @@ export async function encryptMessage(
     content: MessageContent,
     conversationId: number,
     memberIds: number[],
+    context?: ApiScope,
 ) {
-    await initializeIdentity();
-    const id = await currentUserId(),
+    const scope = context ?? (await sessionScope());
+    await initializeIdentity(scope);
+    const id = scope.userId,
         identity = await getIdentity(id);
     const keys = await Promise.all(
         [...new Set([...memberIds, id])].map(
             async (member) =>
-                [String(member), await trustedKey(member)] as const,
+                [
+                    String(member),
+                    await trustedKey(member, false, undefined, scope),
+                ] as const,
         ),
     );
     return sealMessage(
@@ -155,8 +158,10 @@ export async function encryptMessage(
 const firstTrust = new Map<string, Promise<string>>();
 export async function decryptMessage(
     message: Message,
+    context?: ApiScope,
 ): Promise<MessageContent> {
-    const id = await currentUserId(),
+    const scope = context ?? (await sessionScope());
+    const id = scope.userId,
         identity = await getIdentity(id);
     const senderKey = senderKeyOf(message.encrypted_body);
     const known: string[] =
@@ -168,10 +173,15 @@ export async function decryptMessage(
                   )) ?? '[]',
               );
     if (!known.includes(senderKey)) {
-        const lookup = `${id}:${message.sender.id}`;
+        const lookup = `${scope.token}:${message.sender.id}`;
         let pending = firstTrust.get(lookup);
         if (!pending) {
-            pending = trustedKey(message.sender.id).finally(() => {
+            pending = trustedKey(
+                message.sender.id,
+                false,
+                undefined,
+                scope,
+            ).finally(() => {
                 firstTrust.delete(lookup);
             });
             firstTrust.set(lookup, pending);

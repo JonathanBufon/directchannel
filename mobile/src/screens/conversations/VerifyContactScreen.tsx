@@ -63,7 +63,7 @@ export const VerifyContactScreen = () => {
                 <>
                     <View style={{ alignItems: 'center', marginVertical: 24 }}>
                         <QRCode
-                            value={`directchannel:v1:${remote.data.code}`}
+                            value={`directchannel:v2:${remote.data.code}`}
                             size={180}
                         />
                     </View>

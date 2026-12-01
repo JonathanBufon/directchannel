@@ -1,5 +1,5 @@
 // mobile/src/screens/LoginScreen.tsx
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { RootNavigationProp } from '../../types/navigation';
@@ -7,26 +7,33 @@ import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
 import { LoginForm, LoginFormData } from '../../components/organisms/LoginForm';
 import { Label } from '../../components/atoms/Label';
 import { colors, spacing, radii } from '../../theme';
+import { useScreenActivity } from '../../hooks/useScreenActivity';
 import { getAuthToken } from '../../services/storage';
 import { initializeIdentity } from '../../services/crypto';
-import { api } from '../../services/api';
+import { api, sessionScope } from '../../services/api';
 import { cacheUser, persistSession, deviceName } from '../../services/auth';
 import { ApiError, errorMessage } from '../../services/http';
 
 export const LoginScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
     const [isLoading, setIsLoading] = useState(true);
+    const submission = useRef(false);
+    const activity = useScreenActivity();
     const [apiError, setApiError] = useState<string | null>(null);
 
     useFocusEffect(
         useCallback(() => {
             let active = true;
+            const ticket = activity.current;
+            setIsLoading(true);
             (async () => {
                 try {
                     if (!(await getAuthToken())) return;
-                    const user = await api.me();
-                    await cacheUser(user);
-                    await initializeIdentity();
+                    const scope = await sessionScope(ticket?.signal);
+                    const user = await scope.api.me();
+                    if (!active) return;
+                    await cacheUser(user, scope.token);
+                    await initializeIdentity(scope);
                     if (active)
                         navigation.reset({
                             index: 0,
@@ -55,21 +62,31 @@ export const LoginScreen: React.FC = () => {
     );
 
     const handleLoginSubmit = async (credentials: LoginFormData) => {
+        if (submission.current || isLoading) return;
+        const ticket = activity.current;
+        if (!ticket?.isCurrent()) return;
+        submission.current = true;
         setIsLoading(true);
         setApiError(null);
 
         try {
             const user = await persistSession(
-                await api.login({ ...credentials, device_name: deviceName }),
+                await api.login(
+                    { ...credentials, device_name: deviceName },
+                    ticket.signal,
+                ),
+                ticket.signal,
             );
+            if (!ticket.isCurrent()) return;
             navigation.reset({
                 index: 0,
                 routes: [{ name: user.is_admin ? 'AdminDashboard' : 'Main' }],
             });
         } catch (error) {
-            setApiError(errorMessage(error));
+            if (ticket.isCurrent()) setApiError(errorMessage(error));
         } finally {
-            setIsLoading(false);
+            submission.current = false;
+            if (ticket.isCurrent()) setIsLoading(false);
         }
     };
 

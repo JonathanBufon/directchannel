@@ -25,31 +25,39 @@ export function createEndpoints(request: ReturnType<typeof createApiClient>) {
             .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
             .join('&');
     return {
-        login: (body: {
-            email: string;
-            password: string;
-            device_name: string;
-        }) =>
+        login: (
+            body: {
+                email: string;
+                password: string;
+                device_name: string;
+            },
+            signal?: AbortSignal,
+        ) =>
             data<{ token: string; user: User }>(
                 request('/login', {
                     method: 'POST',
                     body,
                     authenticated: false,
+                    signal,
                 }),
             ),
-        register: (body: {
-            name: string;
-            username: string;
-            email: string;
-            password: string;
-            password_confirmation: string;
-            device_name: string;
-        }) =>
+        register: (
+            body: {
+                name: string;
+                username: string;
+                email: string;
+                password: string;
+                password_confirmation: string;
+                device_name: string;
+            },
+            signal?: AbortSignal,
+        ) =>
             data<{ token: string; user: User }>(
                 request('/register', {
                     method: 'POST',
                     body,
                     authenticated: false,
+                    signal,
                 }),
             ),
         me: () => data<User>(request('/me')),

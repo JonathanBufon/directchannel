@@ -1,7 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as Crypto from 'expo-crypto';
-import { api, request } from './api';
+import { ApiScope, sessionScope } from './api';
 import {
     decodeBase64,
     decryptFile,
@@ -14,7 +14,9 @@ import type { SelectedDocument } from './natives';
 export async function uploadEncryptedFile(
     conversationId: number,
     file: SelectedDocument,
+    context?: ApiScope,
 ): Promise<FileMetadata> {
+    const scope = context ?? (await sessionScope());
     const info = await FileSystem.getInfoAsync(file.uri);
     if (!info.exists || info.isDirectory)
         throw new Error('O arquivo selecionado não está disponível.');
@@ -39,7 +41,8 @@ export async function uploadEncryptedFile(
             name: 'encrypted.bin',
             type: 'application/octet-stream',
         } as unknown as Blob);
-        const upload = await api.upload(conversationId, body);
+        await scope.assertCurrent();
+        const upload = await scope.api.upload(conversationId, body);
         return {
             name: file.name,
             mimeType: file.mimeType ?? 'application/octet-stream',
@@ -60,7 +63,8 @@ export async function openEncryptedFile(
         throw new Error(
             'Não há um aplicativo disponível para abrir este arquivo.',
         );
-    const bytes = await request<Uint8Array>(
+    const scope = await sessionScope();
+    const bytes = await scope.request<Uint8Array>(
         `/attachments/${attachmentId}/download`,
         { responseType: 'bytes', timeoutMs: 60000 },
     );
@@ -78,6 +82,7 @@ export async function openEncryptedFile(
         await FileSystem.writeAsStringAsync(uri, encodeBase64(plain), {
             encoding: FileSystem.EncodingType.Base64,
         });
+        await scope.assertCurrent();
         await Sharing.shareAsync(uri, {
             mimeType: metadata.mimeType,
             dialogTitle: metadata.name,

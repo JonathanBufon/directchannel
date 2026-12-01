@@ -5,12 +5,14 @@ import { ApiError, createApiClient } from '../src/services/http';
 import { createEndpoints } from '../src/services/endpoints';
 import {
     decryptFile,
+    createIdentity,
     encodeBase64,
     encryptFile,
     Identity,
     openMessage,
     sealMessage,
 } from '../src/services/envelope';
+import { departGroup } from '../src/services/groups';
 import type { Message } from '../src/types/api';
 
 // Run only against the dedicated local server documented in readme.md.
@@ -31,11 +33,7 @@ function client() {
             token = null;
         },
     });
-    const pair = nacl.box.keyPair();
-    const identity: Identity = {
-        publicKey: encodeBase64(pair.publicKey),
-        secretKey: encodeBase64(pair.secretKey),
-    };
+    const identity = createIdentity();
     return {
         request,
         api: createEndpoints(request),
@@ -404,7 +402,13 @@ test(
                         (await bob.api.group(group.id)).is_responsible,
                         true,
                     );
-                    await bob.api.closeGroup(group.id);
+                    const soleMember = await bob.api.group(group.id);
+                    assert.equal(soleMember.member_count, 1);
+                    await departGroup(bob.api, soleMember);
+                    await assert.rejects(
+                        bob.api.group(group.id),
+                        forbidden(404),
+                    );
                 },
             );
             let reportId = 0;

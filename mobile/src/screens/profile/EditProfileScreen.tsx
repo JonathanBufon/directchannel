@@ -8,9 +8,9 @@ import { FormField } from '../../components/molecules/FormField';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { colors, spacing, radii } from '../../theme';
-import { getUserProfile, saveUserProfile } from '../../services/storage';
-import { api } from '../../services/api';
-import { cacheUser } from '../../services/auth';
+import { getUserProfile } from '../../services/storage';
+import { sessionScope } from '../../services/api';
+import { cacheUser, refreshProfile } from '../../services/auth';
 import { errorMessage } from '../../services/http';
 import { capturePhoto, pickImageFromGallery } from '../../services/natives';
 import {
@@ -37,8 +37,7 @@ export const EditProfileScreen: React.FC = () => {
 
     useEffect(() => {
         async function loadCurrent() {
-            await cacheUser(await api.me());
-            const profile = await getUserProfile();
+            const profile = await refreshProfile();
             if (profile) {
                 setName(profile.name);
                 setUsername(profile.username);
@@ -95,7 +94,8 @@ export const EditProfileScreen: React.FC = () => {
 
         setIsLoading(true);
         try {
-            const user = await api.updateProfile({
+            const scope = await sessionScope();
+            const user = await scope.api.updateProfile({
                 name: name.trim(),
                 username: username.trim().replace(/^@/, ''),
                 email: email.trim(),
@@ -103,9 +103,7 @@ export const EditProfileScreen: React.FC = () => {
                     ? { current_password: currentPassword }
                     : {}),
             });
-            await cacheUser(user);
-            const profile = await getUserProfile();
-            if (profile) await saveUserProfile({ ...profile, avatarUri });
+            await cacheUser(user, scope.token, avatarUri);
 
             Alert.alert('Sucesso', 'Perfil atualizado com sucesso.', [
                 { text: 'OK', onPress: () => navigation.goBack() },

@@ -17,9 +17,11 @@ import { Input } from '../atoms/Input';
 import { Label } from '../atoms/Label';
 import { ErrorMessage } from '../molecules/ErrorMessage';
 import { MessageBubble, ChatMessage } from '../molecules/MessageBubble';
-import { api } from '../../services/api';
+import { ApiScope, sessionScope } from '../../services/api';
+import { createEndpoints } from '../../services/endpoints';
+import { createActivityGate } from '../../services/activity';
+import { catchUpMessages } from '../../services/history';
 import {
-    currentUserId,
     decryptMessage,
     encryptMessage,
     initializeIdentity,
@@ -48,7 +50,7 @@ export function ConversationChat({
     onInfo,
 }: {
     title: string;
-    resolve: () => Promise<Conversation>;
+    resolve: (api: ReturnType<typeof createEndpoints>) => Promise<Conversation>;
     onInfo: () => void;
 }) {
     const navigation = useNavigation<RootNavigationProp>();
@@ -61,25 +63,31 @@ export function ConversationChat({
         [older, setOlder] = useState(false);
     const [hasMore, setHasMore] = useState(false),
         [error, setError] = useState<string | null>(null);
-    const active = useRef(false),
-        readIds = useRef(new Set<number>()),
-        displayCache = useRef(new Map<number, DisplayMessage>());
-    const loadLock = useRef(false),
-        sendLock = useRef(false),
-        oldestId = useRef<number | undefined>(undefined),
-        newestPollId = useRef<number | undefined>(undefined);
-    const showError = useCallback((err: unknown) => {
-        if (!active.current) return;
-        setError(errorMessage(err));
-    }, []);
+    const gate = useRef(createActivityGate());
+    type Ticket = ReturnType<ReturnType<typeof createActivityGate>['begin']>;
+    const lifetime = useRef<
+        | {
+              ticket: Ticket;
+              scope: Promise<ApiScope>;
+              read: Set<number>;
+              delivered: Set<number>;
+          }
+        | undefined
+    >(undefined);
+    const displayCache = useRef(new Map<number, DisplayMessage>());
+    const sendLock = useRef<symbol | undefined>(undefined);
+    const loadLock = useRef<symbol | undefined>(undefined);
+    const oldestId = useRef<number | undefined>(undefined);
+    const newestPollId = useRef<number | undefined>(undefined);
+    const [pollError, setPollError] = useState<string | null>(null);
+
     const display = useCallback(
-        async (source: Message): Promise<DisplayMessage> => {
+        async (source: Message, scope: ApiScope): Promise<DisplayMessage> => {
             const cached = displayCache.current.get(source.id);
             if (cached) return { ...cached, source };
-            const me = await currentUserId();
             const base = {
                 id: String(source.id),
-                isMine: source.sender.id === me,
+                isMine: source.sender.id === scope.userId,
                 time: new Date(source.accepted_at).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
@@ -88,8 +96,8 @@ export function ConversationChat({
                 source,
             };
             try {
-                const content = await decryptMessage(source);
-                const file = content.file;
+                const content = await decryptMessage(source, scope),
+                    file = content.file;
                 const result = {
                     ...base,
                     text: content.text,
@@ -117,9 +125,13 @@ export function ConversationChat({
         [],
     );
     const accept = useCallback(
-        async (items: Message[]) => {
-            const mapped = await Promise.all(items.map(display));
-            if (!active.current) return;
+        async (items: Message[], scope: ApiScope, ticket: Ticket) => {
+            const mapped = await Promise.all(
+                items.map((item) => display(item, scope)),
+            );
+            if (!ticket.isCurrent()) return undefined;
+            await scope.assertCurrent();
+            if (!ticket.isCurrent()) return undefined;
             setMessages((previous) =>
                 [
                     ...new Map(
@@ -127,31 +139,54 @@ export function ConversationChat({
                     ).values(),
                 ].sort((a, b) => b.source.id - a.source.id),
             );
-            // Only acknowledge successfully opened messages while the conversation is visible.
-            for (const m of mapped) {
-                if (!active.current || AppState.currentState !== 'active')
-                    return;
-                if (
-                    !m.isMine &&
-                    !m.decryptError &&
-                    !readIds.current.has(m.source.id)
-                ) {
-                    await api.receipt(m.source.id, true);
-                    readIds.current.add(m.source.id);
-                }
-            }
+            return mapped;
         },
         [display],
     );
+
+    const acknowledge = async (
+        mapped: DisplayMessage[],
+        scope: ApiScope,
+        ticket: Ticket,
+    ) => {
+        const activity = lifetime.current;
+        if (!activity || !ticket.isCurrent()) return;
+        const privacy = await scope.api.privacy();
+        for (const m of mapped) {
+            if (!ticket.isCurrent() || AppState.currentState !== 'active')
+                return;
+            if (m.isMine || m.decryptError) continue;
+            const shouldRead = privacy.read_receipts_enabled;
+            const acknowledged = shouldRead
+                ? activity.read
+                : activity.delivered;
+            if (!acknowledged.has(m.source.id)) {
+                await scope.api.receipt(m.source.id, shouldRead);
+                acknowledged.add(m.source.id);
+            }
+        }
+    };
     useFocusEffect(
         useCallback(() => {
-            active.current = true;
-            setSending(sendLock.current);
-            setOlder(loadLock.current);
-            let stopped = false,
-                polling = false;
+            const ticket = gate.current.begin();
+            const scoped = sessionScope(ticket.signal);
+            // The refresh below observes errors; avoid a detached rejection if the app is inactive.
+            void scoped.catch(() => undefined);
+            lifetime.current = {
+                ticket,
+                scope: scoped,
+                read: new Set(),
+                delivered: new Set(),
+            };
+            sendLock.current = undefined;
+            loadLock.current = undefined;
+            setSending(false);
+            setOlder(false);
+            let polling = false;
+
             const refresh = async () => {
                 if (
+                    !ticket.isCurrent() ||
                     polling ||
                     AppState.currentState === 'background' ||
                     AppState.currentState === 'inactive'
@@ -159,43 +194,34 @@ export function ConversationChat({
                     return;
                 polling = true;
                 try {
-                    await initializeIdentity();
-                    const c = await resolve();
-                    if (stopped) return;
+                    const scope = await scoped;
+                    await initializeIdentity(scope);
+                    const c = await resolve(scope.api);
+                    if (!ticket.isCurrent()) return;
                     setConversation(c);
-                    const page = await api.messages(c.id);
-                    if (stopped) return;
-                    const items = [...page.data];
-                    let cursorPage = page;
-                    // Catch up after backgrounding even if more than one page arrived.
-                    while (
-                        newestPollId.current &&
-                        cursorPage.data.length === 30 &&
-                        cursorPage.data.every(
-                            (m) => m.id > newestPollId.current!,
-                        ) &&
-                        cursorPage.meta?.next_before_id
+                    const window = await catchUpMessages(
+                        (before) => scope.api.messages(c.id, before),
+                        newestPollId.current,
+                    );
+                    const mapped = await accept(window.messages, scope, ticket);
+                    if (!mapped || !ticket.isCurrent()) return;
+                    await acknowledge(mapped, scope, ticket);
+                    if (!ticket.isCurrent()) return;
+                    if (window.latestId) newestPollId.current = window.latestId;
+                    if (
+                        window.oldestId &&
+                        (!oldestId.current ||
+                            window.oldestId < oldestId.current)
                     ) {
-                        cursorPage = await api.messages(
-                            c.id,
-                            cursorPage.meta.next_before_id,
-                        );
-                        if (stopped) return;
-                        items.push(...cursorPage.data);
+                        oldestId.current = window.oldestId;
+                        setHasMore(window.hasMore);
                     }
-                    await accept(items);
-                    if (page.data[0]) newestPollId.current = page.data[0].id;
-                    if (!oldestId.current) {
-                        oldestId.current =
-                            page.meta?.next_before_id ?? undefined;
-                        setHasMore(page.data.length === 30);
-                    }
-                    if (!stopped) setError(null);
+                    setPollError(null);
                 } catch (err) {
-                    if (!stopped) showError(err);
+                    if (ticket.isCurrent()) setPollError(errorMessage(err));
                 } finally {
                     polling = false;
-                    if (!stopped) setLoading(false);
+                    if (ticket.isCurrent()) setLoading(false);
                 }
             };
             void refresh();
@@ -207,82 +233,118 @@ export function ConversationChat({
                 },
             );
             return () => {
-                active.current = false;
-                stopped = true;
+                ticket.cancel();
                 clearInterval(timer);
                 subscription.remove();
             };
-        }, [resolve, accept, showError]),
+        }, [resolve, accept]),
     );
+
     const loadOlder = async () => {
-        if (!conversation || loadLock.current || !hasMore) return;
-        loadLock.current = true;
+        const activity = lifetime.current;
+        if (
+            !conversation ||
+            loadLock.current ||
+            !hasMore ||
+            !activity?.ticket.isCurrent()
+        )
+            return;
+        const { ticket } = activity,
+            operation = Symbol();
+        loadLock.current = operation;
         setOlder(true);
         try {
-            const page = await api.messages(conversation.id, oldestId.current);
-            await accept(page.data);
-            oldestId.current = page.meta?.next_before_id ?? undefined;
+            const scope = await activity.scope;
+            const page = await scope.api.messages(
+                conversation.id,
+                oldestId.current,
+            );
+            const mapped = await accept(page.data, scope, ticket);
+            if (!mapped || !ticket.isCurrent()) return;
+            await acknowledge(mapped, scope, ticket);
+            if (!ticket.isCurrent()) return;
+            const last = page.meta?.next_before_id;
+            if (last && (!oldestId.current || last < oldestId.current))
+                oldestId.current = last;
             setHasMore(page.data.length === 30);
         } catch (err) {
-            showError(err);
+            if (ticket.isCurrent()) setPollError(errorMessage(err));
         } finally {
-            loadLock.current = false;
-            if (active.current) setOlder(false);
+            if (loadLock.current === operation) {
+                loadLock.current = undefined;
+                if (ticket.isCurrent()) setOlder(false);
+            }
         }
     };
     const send = async (withFile = false) => {
-        if (!conversation || sendLock.current || (!withFile && !text.trim()))
+        const activity = lifetime.current;
+        if (
+            !conversation ||
+            sendLock.current ||
+            (!withFile && !text.trim()) ||
+            !activity?.ticket.isCurrent()
+        )
             return;
-        sendLock.current = true;
+        const { ticket } = activity,
+            operation = Symbol(),
+            draft = text.trim();
+        sendLock.current = operation;
         setSending(true);
         setError(null);
         let file: FileMetadata | undefined,
             submitting = false;
+        let scope: ApiScope | undefined;
         try {
+            scope = await activity.scope;
             const selected = withFile ? await pickDocument() : null;
-            if (withFile && !selected) return;
-            // Re-read active participants so removed group members do not receive new keys.
-            const current = await api.conversation(conversation.id);
+            if ((withFile && !selected) || !ticket.isCurrent()) return;
+            await scope.assertCurrent();
+            const current = await scope.api.conversation(conversation.id);
             if (!current.group && current.participants.length === 0)
                 throw new Error(
                     'O contato precisa reabrir a conversa para receber novas mensagens.',
                 );
             if (selected)
-                file = await uploadEncryptedFile(current.id, selected);
+                file = await uploadEncryptedFile(current.id, selected, scope);
             const encrypted = await encryptMessage(
-                { text: text.trim() || undefined, file },
+                { text: draft || undefined, file },
                 current.id,
                 current.participants.map((p) => p.user_id),
+                scope,
             );
+            if (!ticket.isCurrent()) return;
             submitting = true;
-            const message = await api.sendMessage(
+            const message = await scope.api.sendMessage(
                 current.id,
                 encrypted,
                 file ? [file.uploadId] : [],
             );
-            if (active.current) {
-                setText('');
-                await accept([message]);
+            if (ticket.isCurrent()) {
+                setText((value) => (value.trim() === draft ? '' : value));
+                await accept([message], scope, ticket);
             }
         } catch (err) {
-            // Ambiguous network failures after submission may already have consumed the upload.
-            if (file && !submitting)
-                await api.deleteUpload(file.uploadId).catch(() => undefined);
-            if (active.current && err instanceof KeyChangedError) {
-                const peer: PublicUser | undefined =
-                    conversation.participants.find(
-                        (p) => p.user_id === err.userId,
-                    )?.user ?? undefined;
+            if (file && !submitting && scope)
+                await scope.api
+                    .deleteUpload(file.uploadId)
+                    .catch(() => undefined);
+            if (!ticket.isCurrent()) return;
+            if (err instanceof KeyChangedError) {
+                const peer = conversation.participants.find(
+                    (p) => p.user_id === err.userId,
+                )?.user;
                 navigation.navigate('CodeChanged', {
                     userId: String(err.userId),
                     name: peer?.name ?? `Usuário #${err.userId}`,
                     username: peer?.username ?? '',
                 });
             }
-            showError(err);
+            setError(errorMessage(err));
         } finally {
-            sendLock.current = false;
-            setSending(false);
+            if (sendLock.current === operation) {
+                sendLock.current = undefined;
+                if (ticket.isCurrent()) setSending(false);
+            }
         }
     };
     return (
@@ -301,7 +363,7 @@ export function ConversationChat({
             <Label variant="caption" style={styles.banner}>
                 🔒 Mensagens e arquivos cifrados no dispositivo
             </Label>
-            <ErrorMessage message={error} />
+            <ErrorMessage message={error ?? pollError} />
             {loading && <ActivityIndicator />}
             <FlatList
                 data={messages}

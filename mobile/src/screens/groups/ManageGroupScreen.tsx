@@ -12,18 +12,24 @@ import { FormField } from '../../components/molecules/FormField';
 import { ApiRow } from '../../components/molecules/ApiRow';
 import { UserSearch } from '../../components/molecules/UserSearch';
 import { RemoteState } from '../../components/molecules/RemoteState';
-import { api } from '../../services/api';
+import { api, sessionScope } from '../../services/api';
 import { errorMessage } from '../../services/http';
 import { useRemote } from '../../hooks/useRemote';
 export const ManageGroupScreen = () => {
     const navigation = useNavigation<RootNavigationProp>(),
         { params } = useRoute<ManageGroupRouteProp>();
     const remote = useRemote(
-        useCallback(() => api.group(params.groupId), [params.groupId]),
+        useCallback(async () => {
+            const scope = await sessionScope();
+            return {
+                group: await scope.api.group(params.groupId),
+                me: scope.userId,
+            };
+        }, [params.groupId]),
     );
     const [name, setName] = useState(''),
         [busy, setBusy] = useState(false);
-    const g = remote.data;
+    const g = remote.data?.group;
     useEffect(() => {
         if (g) setName(g.name);
     }, [g?.name]);
@@ -110,10 +116,21 @@ export const ManageGroupScreen = () => {
                                 }
                             />
                             <Button
-                                title="Remover participante"
+                                title={
+                                    m.id === remote.data?.me
+                                        ? 'Sair do grupo'
+                                        : 'Remover participante'
+                                }
                                 variant="danger"
                                 disabled={busy}
-                                onPress={() =>
+                                onPress={() => {
+                                    if (m.id === remote.data?.me) {
+                                        navigation.navigate('LeaveGroup', {
+                                            groupId: String(g.id),
+                                            groupName: g.name,
+                                        });
+                                        return;
+                                    }
                                     Alert.alert(
                                         `Remover ${m.name}?`,
                                         'A pessoa deixará de receber novas mensagens do grupo.',
@@ -131,8 +148,8 @@ export const ManageGroupScreen = () => {
                                                     ),
                                             },
                                         ],
-                                    )
-                                }
+                                    );
+                                }}
                             />
                         </React.Fragment>
                     ))}

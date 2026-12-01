@@ -10,7 +10,8 @@ import { Label } from '../../components/atoms/Label';
 import { ApiRow } from '../../components/molecules/ApiRow';
 import { ErrorMessage } from '../../components/molecules/ErrorMessage';
 import { RemoteState } from '../../components/molecules/RemoteState';
-import { api } from '../../services/api';
+import { departureMode, departGroup } from '../../services/groups';
+import { api, sessionScope } from '../../services/api';
 import { currentUserId } from '../../services/crypto';
 import { errorMessage } from '../../services/http';
 import { useRemote } from '../../hooks/useRemote';
@@ -33,7 +34,10 @@ export const LeaveGroupScreen = () => {
         setBusy(true);
         setError(null);
         try {
-            await api.leaveGroup(Number(params.groupId), successor);
+            if (!remote.data) return;
+            const scope = await sessionScope();
+            const current = await scope.api.group(params.groupId);
+            await departGroup(scope.api, current, successor);
             navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
         } catch (err) {
             setError(errorMessage(err));
@@ -43,18 +47,20 @@ export const LeaveGroupScreen = () => {
     };
     const g = remote.data?.group,
         me = remote.data?.me;
-    const needsSuccessor =
-        g?.is_responsible &&
-        g.members.filter((m) => m.is_responsible).length === 1 &&
-        g.member_count > 1;
+    const mode = g ? departureMode(g) : 'leave';
+    const needsSuccessor = mode === 'transfer';
     return (
         <ScreenTemplate title={`Sair de ${params.groupName}?`}>
             <RemoteState {...remote} retry={remote.refresh} />
-            <Label>Você deixará de receber mensagens deste grupo.</Label>
+            <Label>
+                {mode === 'close'
+                    ? 'Você é o único participante. Para sair, encerre este grupo.'
+                    : 'Você deixará de receber mensagens deste grupo.'}
+            </Label>
             {needsSuccessor && (
                 <>
                     <Label>Escolha quem assumirá a responsabilidade:</Label>
-                    {g.members
+                    {g?.members
                         .filter((m) => m.id !== me)
                         .map((m) => (
                             <ApiRow
@@ -67,7 +73,7 @@ export const LeaveGroupScreen = () => {
             )}
             <ErrorMessage message={error} />
             <Button
-                title="Sair do grupo"
+                title={mode === 'close' ? 'Encerrar grupo' : 'Sair do grupo'}
                 variant="danger"
                 disabled={!g || (!!needsSuccessor && !successor)}
                 isLoading={busy}

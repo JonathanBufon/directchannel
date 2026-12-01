@@ -4,7 +4,7 @@ import { View, StyleSheet, Pressable, Image, Alert } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { RootNavigationProp } from '../../types/navigation';
 import { api } from '../../services/api';
-import { cacheUser, logout } from '../../services/auth';
+import { refreshProfile, logout } from '../../services/auth';
 import { errorMessage } from '../../services/http';
 import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { Label } from '../../components/atoms/Label';
@@ -19,8 +19,7 @@ export const ProfileScreen: React.FC = () => {
   useFocusEffect(
     useCallback(() => {
       async function loadProfile() {
-        await cacheUser(await api.me());
-        const storedProfile = await getUserProfile();
+        const storedProfile = await refreshProfile();
         if (storedProfile) {
           setUser(storedProfile);
         }

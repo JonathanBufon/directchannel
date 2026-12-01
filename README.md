@@ -92,7 +92,7 @@ Projeto da disciplina **Desenvolvimento para Dispositivos Móveis** — Turma AX
 
 - Docker com Compose V2
 - GNU Make
-- Node.js LTS e npm
+- Node.js 22.13 ou superior compatível com o Expo SDK 58 e npm
 - App **Expo Go** no celular (ou emulador Android/iOS)
 
 ### Instalação
@@ -166,11 +166,13 @@ directchannel/
 - [x] Mobile: login T01 com validação e sessão persistente
 - [x] Mobile: perfil T16 com cofre seguro, câmera, GPS e notificações locais
 - [x] Backend Laravel + PostgreSQL em Docker
-- [ ] Autenticação na API com Sanctum
-- [ ] CRUDs: Usuários, Conversas, Mensagens, Grupos, Arquivos, Denúncias
+- [x] Autenticação na API com Sanctum e sessão real no mobile
+- [x] Integração mobile: usuários, conversas, mensagens, grupos, arquivos e denúncias
 - [ ] Mensagens em tempo real (Laravel Reverb / WebSocket)
-- [ ] Criptografia de ponta a ponta
-- [ ] Painel administrativo A01–A06
+- [x] Cifragem no dispositivo e assinatura de mensagens (protocolo inicial; sem Double Ratchet ou backup das chaves)
+- [x] Painel administrativo A01–A06 integrado à API
+
+O chat aberto consulta mensagens a cada quatro segundos. Avatar permanece local, e edição/exclusão de mensagens e anexos aguardam suporte da API. Detalhes e limitações no [README mobile](mobile/readme.md).
 
 Veja as [issues abertas](https://github.com/JonathanBufon/directchannel/issues) para a lista completa.
 

@@ -12,7 +12,8 @@ export const errorMessage = (error: unknown) =>
         ? error.message
         : 'Não foi possível concluir a operação.';
 
-type Options = {
+export type RequestOptions = {
+    expectedToken?: string;
     method?: string;
     body?: unknown;
     authenticated?: boolean;
@@ -30,7 +31,7 @@ interface ClientConfig {
 export function createApiClient(config: ClientConfig) {
     return async function request<T>(
         path: string,
-        options: Options = {},
+        options: RequestOptions = {},
     ): Promise<T> {
         if (!config.baseUrl)
             throw new ApiError(
@@ -41,6 +42,15 @@ export function createApiClient(config: ClientConfig) {
             throw new Error('Caminho de API inválido.');
         const token =
             options.authenticated === false ? null : await config.getToken();
+        if (
+            options.expectedToken !== undefined &&
+            token !== options.expectedToken
+        )
+            throw new ApiError('A sessão mudou. Entre novamente.', 0);
+        const assertSession = async () => {
+            if (token && (await config.getToken()) !== token)
+                throw new ApiError('A sessão mudou. Entre novamente.', 0);
+        };
         const controller = new AbortController();
         const abort = () => controller.abort();
         options.signal?.addEventListener('abort', abort, { once: true });
@@ -72,8 +82,11 @@ export function createApiClient(config: ClientConfig) {
                               : JSON.stringify(options.body),
                 },
             );
-            if (response.ok && options.responseType === 'bytes')
-                return new Uint8Array(await response.arrayBuffer()) as T;
+            if (response.ok && options.responseType === 'bytes') {
+                const bytes = new Uint8Array(await response.arrayBuffer());
+                await assertSession();
+                return bytes as T;
+            }
             const raw = await response.text();
             let payload: any;
             try {
@@ -98,6 +111,7 @@ export function createApiClient(config: ClientConfig) {
                     errors,
                 );
             }
+            await assertSession();
             if (response.status === 204) return undefined as T;
             if (payload === undefined)
                 throw new ApiError(
@@ -123,4 +137,17 @@ export function createApiClient(config: ClientConfig) {
             options.signal?.removeEventListener('abort', abort);
         }
     };
+}
+
+export function bindRequest(
+    request: ReturnType<typeof createApiClient>,
+    token: string,
+    signal?: AbortSignal,
+): ReturnType<typeof createApiClient> {
+    return <T>(path: string, options: RequestOptions = {}) =>
+        request<T>(path, {
+            ...options,
+            expectedToken: token,
+            signal: signal ?? options.signal,
+        });
 }

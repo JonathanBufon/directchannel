@@ -5,6 +5,7 @@ import {
     decodeBase64,
     decodeJson,
     decryptFile,
+    createIdentity,
     encodeBase64,
     encodeJson,
     encryptFile,
@@ -13,11 +14,7 @@ import {
     sealMessage,
 } from '../src/services/envelope';
 function identity(): Identity {
-    const pair = nacl.box.keyPair();
-    return {
-        publicKey: encodeBase64(pair.publicKey),
-        secretKey: encodeBase64(pair.secretKey),
-    };
+    return createIdentity();
 }
 test('sender and each intended group member can open an envelope, outsiders cannot', () => {
     const users = [identity(), identity(), identity(), identity()];
@@ -91,5 +88,73 @@ test('oversized envelopes are rejected before any API submission', () => {
                 1: alice.publicKey,
             }),
         /64 KB/,
+    );
+});
+
+test('a group recipient cannot impersonate the sender by re-encrypting shared content', () => {
+    const alice = identity(),
+        bob = identity(),
+        carol = identity();
+    const encoded = sealMessage({ text: 'original' }, 7, 1, alice, {
+        2: bob.publicKey,
+        3: carol.publicKey,
+    });
+    const envelope = decodeJson<any>(encoded),
+        sender = decodeJson<any>(alice.publicKey);
+    const wrapped = envelope.recipients['2'];
+    const messageKey = nacl.box.open(
+        decodeBase64(wrapped.key),
+        decodeBase64(wrapped.nonce),
+        decodeBase64(sender.box),
+        decodeBase64(bob.secretKey),
+    )!;
+    const forged = new TextEncoder().encode(
+        JSON.stringify({
+            conversationId: 7,
+            senderId: 1,
+            content: { text: 'forged by Bob' },
+        }),
+    );
+    envelope.body = encodeBase64(
+        nacl.secretbox(forged, decodeBase64(envelope.nonce), messageKey),
+    );
+    assert.throws(
+        () =>
+            openMessage(encodeJson(envelope), 7, 1, 3, carol, alice.publicKey),
+        /assinatura/,
+    );
+});
+
+test('recipient boxes are authenticated and unsigned legacy envelopes are rejected', () => {
+    const alice = identity(),
+        bob = identity();
+    const envelope = decodeJson<any>(
+        sealMessage({ text: 'original' }, 7, 1, alice, {
+            1: alice.publicKey,
+            2: bob.publicKey,
+        }),
+    );
+    delete envelope.recipients['2'];
+    assert.throws(
+        () =>
+            openMessage(encodeJson(envelope), 7, 1, 1, alice, alice.publicKey),
+        /assinatura/,
+    );
+    envelope.v = 1;
+    assert.throws(
+        () =>
+            openMessage(encodeJson(envelope), 7, 1, 1, alice, alice.publicKey),
+        /Formato/,
+    );
+});
+
+test('invalid private file metadata is rejected before sending', () => {
+    const alice = identity();
+    assert.throws(
+        () =>
+            sealMessage({ file: { name: 12 } } as any, 1, 1, alice, {
+                1: alice.publicKey,
+            }),
+        /Metadados/,
     );
 });

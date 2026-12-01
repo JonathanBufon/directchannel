@@ -33,13 +33,13 @@ Use a porta `API_PORT` de `infra/.env` (por exemplo, `8020`). No aparelho físic
 
 ## Mensagens e arquivos cifrados
 
-`services/envelope.ts` usa as primitivas `box` e `secretbox` do TweetNaCl. `services/crypto.ts` fornece aleatoriedade nativa via Expo Crypto, mantém a chave privada no SecureStore por conta/API e publica somente a chave pública. Uma chave aleatória por mensagem cifra o conteúdo, e cada participante ativo recebe sua própria cópia cifrada dessa chave. O servidor recebe apenas o envelope em base64.
+`services/envelope.ts` usa as primitivas `box`, `secretbox` e assinaturas Ed25519 do TweetNaCl. `services/crypto.ts` fornece aleatoriedade nativa via Expo Crypto, mantém a chave privada no SecureStore por conta/API e publica somente a chave pública. Uma chave aleatória por mensagem cifra o conteúdo, e cada participante ativo recebe sua própria cópia cifrada dessa chave. O remetente assina o conteúdo cifrado e as chaves destinadas a cada participante. O servidor recebe apenas o envelope assinado em base64. A assinatura impede que outro participante reutilize a chave compartilhada para se passar pelo remetente.
 
 Anexos são cifrados antes do upload, com nome de transporte `encrypted.bin`. Nome original, tipo e chave do arquivo ficam dentro do envelope da mensagem. O download exige autenticação e o arquivo é decifrado localmente antes da abertura no aplicativo escolhido. A cópia temporária do app é removida após fechar o compartilhamento; aplicativos externos podem conservar suas próprias cópias.
 
 A primeira chave de um contato é fixada localmente (TOFU). Mudanças bloqueiam novos envios até conferir o código em “Verificar contato”. Os dois aparelhos exibem o mesmo hash SHA-256 do par de chaves. A confirmação verifica novamente se a chave ainda é a que foi mostrada. Chaves públicas anteriores aceitas são conservadas para validar mensagens antigas.
 
-Este protocolo inicial não implementa Double Ratchet, sigilo futuro nem sincronização/backup das chaves entre aparelhos. Reinstalar ou perder as chaves pode tornar o histórico indecifrável. Novos membros não recebem chaves de mensagens antigas. Ambos os usuários devem entrar nesta versão do app para publicar chaves compatíveis. Use HTTPS ao disponibilizar a API fora do ambiente local.
+Este protocolo inicial não implementa Double Ratchet, sigilo futuro nem sincronização/backup das chaves entre aparelhos. Reinstalar ou perder as chaves pode tornar o histórico indecifrável. Novos membros não recebem chaves de mensagens antigas. Ambos os usuários devem entrar nesta versão do app para publicar chaves compatíveis. A revisão usa envelopes e chaves públicas na versão 2; mensagens experimentais da versão 1 sem assinatura são recusadas, e contatos com chaves antigas precisam atualizar o app e conferir novamente o código de segurança. Use HTTPS ao disponibilizar a API fora do ambiente local.
 
 Referências das primitivas e APIs: [TweetNaCl](https://github.com/dchest/tweetnacl-js), [Expo Crypto](https://docs.expo.dev/versions/latest/sdk/crypto/), [FileSystem](https://docs.expo.dev/versions/latest/sdk/filesystem-legacy/) e [Sharing](https://docs.expo.dev/versions/latest/sdk/sharing/).
 
@@ -82,7 +82,7 @@ cd mobile
 DIRECTCHANNEL_TEST_API_URL=http://127.0.0.1:8021/api npm run test:integration
 ```
 
-O teste cria contas temporárias, valida mensagens/anexos cifrados entre clientes distintos, paginação, grupos, bloqueios, denúncias, administração e revogação por logout. A conta administrativa vem do seeder local. Não execute `make test` enquanto esse teste estiver rodando, pois ambos usam o banco dedicado. Finalize com Ctrl+C no terminal da API de teste.
+O teste cria contas temporárias, valida mensagens/anexos cifrados e assinados entre clientes distintos, paginação, grupos (incluindo a saída do último membro), bloqueios, denúncias, administração e revogação por logout. A conta administrativa vem do seeder local. Não execute `make test` enquanto esse teste estiver rodando, pois ambos usam o banco dedicado. Finalize com Ctrl+C no terminal da API de teste.
 
 ## Organização
 
@@ -90,7 +90,8 @@ O teste cria contas temporárias, valida mensagens/anexos cifrados entre cliente
 - `src/services/http.ts`: transporte HTTP com timeout e tratamento de erros.
 - `src/services/endpoints.ts`: contratos de endpoints independentes do runtime nativo.
 - `src/services/api.ts`: configuração Expo e expiração de sessão.
-- `src/services/auth.ts`, `storage.ts`: autenticação e armazenamento local.
+- `src/services/auth.ts`, `storage.ts`, `session.ts`: autenticação e persistência serializada, com proteção contra respostas de sessões antigas.
 - `src/services/crypto.ts`, `envelope.ts`, `files.ts`: chaves, mensagens e arquivos.
+- `src/services/activity.ts`, `history.ts`, `groups.ts`: cancelamento por tela, recuperação de páginas e regras de saída de grupos.
 - `src/hooks/useRemote.ts`: recarga ao ganhar foco e descarte de respostas antigas.
 - `src/components/`, `src/screens/`, `src/theme/`: componentes, fluxos de tela e identidade visual.

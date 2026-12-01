@@ -131,3 +131,39 @@ test('external URL paths cannot leak the Bearer token', async () => {
     await assert.rejects(request('//evil.example/steal'));
     assert.equal(called, false);
 });
+
+test('successful responses from a previous session are discarded', async () => {
+    let token = 'alice';
+    const request = createApiClient({
+        baseUrl: 'http://localhost/api',
+        getToken: async () => token,
+        onUnauthorized: async () => {},
+        fetcher: async () => {
+            token = 'bob';
+            return new Response('{"data":{"id":1}}');
+        },
+    });
+    await assert.rejects(request('/me'), /sessão mudou/);
+});
+
+test('a bound request cannot submit an old draft under a new account', async () => {
+    let called = false;
+    const request = createApiClient({
+        baseUrl: 'http://localhost/api',
+        getToken: async () => 'bob',
+        onUnauthorized: async () => {},
+        fetcher: async () => {
+            called = true;
+            return new Response('{}');
+        },
+    });
+    await assert.rejects(
+        request('/conversations/1/messages', {
+            method: 'POST',
+            body: { draft: 'alice' },
+            expectedToken: 'alice',
+        }),
+        /sessão mudou/,
+    );
+    assert.equal(called, false);
+});
