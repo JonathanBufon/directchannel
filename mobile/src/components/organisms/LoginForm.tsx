@@ -6,7 +6,11 @@ import { ErrorMessage } from '../molecules/ErrorMessage';
 import { Button } from '../atoms/Button';
 import { Label } from '../atoms/Label';
 import { InputRef } from '../atoms/Input';
-import { validateEmail, validatePassword, getFirstError } from '../../utils/validation';
+import {
+    validateEmail,
+    validatePassword,
+    getFirstError,
+} from '../../utils/validation';
 import { colors, spacing } from '../../theme';
 
 export interface LoginFormData {
@@ -34,7 +38,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     const [password, setPassword] = useState('');
 
     // Rastreio de interação: evita mostrar borda vermelha antes do usuário interagir
-    const [touched, setTouched] = useState<{ email?: boolean; password?: boolean }>({});
+    const [touched, setTouched] = useState<{
+        email?: boolean;
+        password?: boolean;
+    }>({});
 
     // Referência tipada para passar o foco para a senha ao clicar "Avançar" no teclado
     const passwordInputRef = useRef<InputRef>(null);
@@ -111,7 +118,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({
 
             {/* Ações secundárias (conforme layout oficial T01) */}
             {onForgotPassword ? (
-                <Pressable onPress={onForgotPassword} style={styles.linkButton}>
+                <Pressable
+                    disabled={isLoading}
+                    onPress={onForgotPassword}
+                    style={styles.linkButton}
+                >
                     <Label variant="body" style={styles.linkText}>
                         Esqueci minha senha ›
                     </Label>
@@ -119,7 +130,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             ) : null}
 
             {onCreateAccount ? (
-                <Pressable onPress={onCreateAccount} style={styles.linkButton}>
+                <Pressable
+                    disabled={isLoading}
+                    onPress={onCreateAccount}
+                    style={styles.linkButton}
+                >
                     <Label variant="body" style={styles.linkText}>
                         Criar conta ›
                     </Label>

@@ -1,0 +1,464 @@
+import React, { useCallback, useRef, useState } from 'react';
+import {
+    ActivityIndicator,
+    AppState,
+    FlatList,
+    KeyboardAvoidingView,
+    Platform,
+    StyleSheet,
+    View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { RootNavigationProp } from '../../types/navigation';
+import { ScreenTemplate } from '../templates/ScreenTemplate';
+import { Button } from '../atoms/Button';
+import { Input } from '../atoms/Input';
+import { Label } from '../atoms/Label';
+import { ErrorMessage } from '../molecules/ErrorMessage';
+import { MessageBubble, ChatMessage } from '../molecules/MessageBubble';
+import { ApiScope, sessionScope } from '../../services/api';
+import { createEndpoints } from '../../services/endpoints';
+import { createActivityGate } from '../../services/activity';
+import { catchUpMessages } from '../../services/history';
+import {
+    decryptMessage,
+    encryptMessage,
+    initializeIdentity,
+    KeyChangedError,
+} from '../../services/crypto';
+import { errorMessage } from '../../services/http';
+import { pickDocument } from '../../services/natives';
+import { formatBytes, uploadEncryptedFile } from '../../services/files';
+import type {
+    Conversation,
+    FileMetadata,
+    Message,
+    PublicUser,
+} from '../../types/api';
+import { colors, spacing } from '../../theme';
+
+type DisplayMessage = ChatMessage & {
+    source: Message;
+    file?: FileMetadata;
+    decryptError?: boolean;
+    changedUserId?: number;
+};
+export function ConversationChat({
+    title,
+    resolve,
+    onInfo,
+}: {
+    title: string;
+    resolve: (api: ReturnType<typeof createEndpoints>) => Promise<Conversation>;
+    onInfo: () => void;
+}) {
+    const navigation = useNavigation<RootNavigationProp>();
+    const insets = useSafeAreaInsets();
+    const [conversation, setConversation] = useState<Conversation>(),
+        [messages, setMessages] = useState<DisplayMessage[]>([]);
+    const [text, setText] = useState(''),
+        [loading, setLoading] = useState(true),
+        [sending, setSending] = useState(false),
+        [older, setOlder] = useState(false);
+    const [hasMore, setHasMore] = useState(false),
+        [error, setError] = useState<string | null>(null);
+    const gate = useRef(createActivityGate());
+    type Ticket = ReturnType<ReturnType<typeof createActivityGate>['begin']>;
+    const lifetime = useRef<
+        | {
+              ticket: Ticket;
+              scope: Promise<ApiScope>;
+              read: Set<number>;
+              delivered: Set<number>;
+          }
+        | undefined
+    >(undefined);
+    const displayCache = useRef(new Map<number, DisplayMessage>());
+    const sendLock = useRef<symbol | undefined>(undefined);
+    const loadLock = useRef<symbol | undefined>(undefined);
+    const oldestId = useRef<number | undefined>(undefined);
+    const newestPollId = useRef<number | undefined>(undefined);
+    const [pollError, setPollError] = useState<string | null>(null);
+
+    const display = useCallback(
+        async (source: Message, scope: ApiScope): Promise<DisplayMessage> => {
+            const cached = displayCache.current.get(source.id);
+            if (cached) return { ...cached, source };
+            const base = {
+                id: String(source.id),
+                isMine: source.sender.id === scope.userId,
+                time: new Date(source.accepted_at).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                }),
+                authorName: source.sender.name,
+                source,
+            };
+            try {
+                const content = await decryptMessage(source, scope),
+                    file = content.file;
+                const result = {
+                    ...base,
+                    text: content.text,
+                    file,
+                    attachment: file
+                        ? {
+                              name: file.name,
+                              size: formatBytes(file.size),
+                              type: file.mimeType,
+                          }
+                        : undefined,
+                };
+                displayCache.current.set(source.id, result);
+                return result;
+            } catch (err) {
+                return {
+                    ...base,
+                    text: errorMessage(err),
+                    decryptError: true,
+                    changedUserId:
+                        err instanceof KeyChangedError ? err.userId : undefined,
+                };
+            }
+        },
+        [],
+    );
+    const accept = useCallback(
+        async (items: Message[], scope: ApiScope, ticket: Ticket) => {
+            const mapped = await Promise.all(
+                items.map((item) => display(item, scope)),
+            );
+            if (!ticket.isCurrent()) return undefined;
+            await scope.assertCurrent();
+            if (!ticket.isCurrent()) return undefined;
+            setMessages((previous) =>
+                [
+                    ...new Map(
+                        [...previous, ...mapped].map((m) => [m.id, m]),
+                    ).values(),
+                ].sort((a, b) => b.source.id - a.source.id),
+            );
+            return mapped;
+        },
+        [display],
+    );
+
+    const acknowledge = async (
+        mapped: DisplayMessage[],
+        scope: ApiScope,
+        ticket: Ticket,
+    ) => {
+        const activity = lifetime.current;
+        if (!activity || !ticket.isCurrent()) return;
+        const privacy = await scope.api.privacy();
+        for (const m of mapped) {
+            if (!ticket.isCurrent() || AppState.currentState !== 'active')
+                return;
+            if (m.isMine || m.decryptError) continue;
+            const shouldRead = privacy.read_receipts_enabled;
+            const acknowledged = shouldRead
+                ? activity.read
+                : activity.delivered;
+            if (!acknowledged.has(m.source.id)) {
+                await scope.api.receipt(m.source.id, shouldRead);
+                acknowledged.add(m.source.id);
+            }
+        }
+    };
+    useFocusEffect(
+        useCallback(() => {
+            const ticket = gate.current.begin();
+            const scoped = sessionScope(ticket.signal);
+            // The refresh below observes errors; avoid a detached rejection if the app is inactive.
+            void scoped.catch(() => undefined);
+            lifetime.current = {
+                ticket,
+                scope: scoped,
+                read: new Set(),
+                delivered: new Set(),
+            };
+            sendLock.current = undefined;
+            loadLock.current = undefined;
+            setSending(false);
+            setOlder(false);
+            let polling = false;
+
+            const refresh = async () => {
+                if (
+                    !ticket.isCurrent() ||
+                    polling ||
+                    AppState.currentState === 'background' ||
+                    AppState.currentState === 'inactive'
+                )
+                    return;
+                polling = true;
+                try {
+                    const scope = await scoped;
+                    await initializeIdentity(scope);
+                    const c = await resolve(scope.api);
+                    if (!ticket.isCurrent()) return;
+                    setConversation(c);
+                    const window = await catchUpMessages(
+                        (before) => scope.api.messages(c.id, before),
+                        newestPollId.current,
+                    );
+                    const mapped = await accept(window.messages, scope, ticket);
+                    if (!mapped || !ticket.isCurrent()) return;
+                    await acknowledge(mapped, scope, ticket);
+                    if (!ticket.isCurrent()) return;
+                    if (window.latestId) newestPollId.current = window.latestId;
+                    if (
+                        window.oldestId &&
+                        (!oldestId.current ||
+                            window.oldestId < oldestId.current)
+                    ) {
+                        oldestId.current = window.oldestId;
+                        setHasMore(window.hasMore);
+                    }
+                    setPollError(null);
+                } catch (err) {
+                    if (ticket.isCurrent()) setPollError(errorMessage(err));
+                } finally {
+                    polling = false;
+                    if (ticket.isCurrent()) setLoading(false);
+                }
+            };
+            void refresh();
+            const timer = setInterval(refresh, 4000);
+            const subscription = AppState.addEventListener(
+                'change',
+                (state) => {
+                    if (state === 'active') void refresh();
+                },
+            );
+            return () => {
+                ticket.cancel();
+                clearInterval(timer);
+                subscription.remove();
+            };
+        }, [resolve, accept]),
+    );
+
+    const loadOlder = async () => {
+        const activity = lifetime.current;
+        if (
+            !conversation ||
+            loadLock.current ||
+            !hasMore ||
+            !activity?.ticket.isCurrent()
+        )
+            return;
+        const { ticket } = activity,
+            operation = Symbol();
+        loadLock.current = operation;
+        setOlder(true);
+        try {
+            const scope = await activity.scope;
+            const page = await scope.api.messages(
+                conversation.id,
+                oldestId.current,
+            );
+            const mapped = await accept(page.data, scope, ticket);
+            if (!mapped || !ticket.isCurrent()) return;
+            await acknowledge(mapped, scope, ticket);
+            if (!ticket.isCurrent()) return;
+            const last = page.meta?.next_before_id;
+            if (last && (!oldestId.current || last < oldestId.current))
+                oldestId.current = last;
+            setHasMore(page.data.length === 30);
+        } catch (err) {
+            if (ticket.isCurrent()) setPollError(errorMessage(err));
+        } finally {
+            if (loadLock.current === operation) {
+                loadLock.current = undefined;
+                if (ticket.isCurrent()) setOlder(false);
+            }
+        }
+    };
+    const send = async (withFile = false) => {
+        const activity = lifetime.current;
+        if (
+            !conversation ||
+            sendLock.current ||
+            (!withFile && !text.trim()) ||
+            !activity?.ticket.isCurrent()
+        )
+            return;
+        const { ticket } = activity,
+            operation = Symbol(),
+            draft = text.trim();
+        sendLock.current = operation;
+        setSending(true);
+        setError(null);
+        let file: FileMetadata | undefined,
+            submitting = false;
+        let scope: ApiScope | undefined;
+        try {
+            scope = await activity.scope;
+            const selected = withFile ? await pickDocument() : null;
+            if ((withFile && !selected) || !ticket.isCurrent()) return;
+            await scope.assertCurrent();
+            const current = await scope.api.conversation(conversation.id);
+            if (!current.group && current.participants.length === 0)
+                throw new Error(
+                    'O contato precisa reabrir a conversa para receber novas mensagens.',
+                );
+            if (selected)
+                file = await uploadEncryptedFile(current.id, selected, scope);
+            const encrypted = await encryptMessage(
+                { text: draft || undefined, file },
+                current.id,
+                current.participants.map((p) => p.user_id),
+                scope,
+            );
+            if (!ticket.isCurrent()) return;
+            submitting = true;
+            const message = await scope.api.sendMessage(
+                current.id,
+                encrypted,
+                file ? [file.uploadId] : [],
+            );
+            if (ticket.isCurrent()) {
+                setText((value) => (value.trim() === draft ? '' : value));
+                await accept([message], scope, ticket);
+            }
+        } catch (err) {
+            if (file && !submitting && scope)
+                await scope.api
+                    .deleteUpload(file.uploadId)
+                    .catch(() => undefined);
+            if (!ticket.isCurrent()) return;
+            if (err instanceof KeyChangedError) {
+                const peer = conversation.participants.find(
+                    (p) => p.user_id === err.userId,
+                )?.user;
+                navigation.navigate('CodeChanged', {
+                    userId: String(err.userId),
+                    name: peer?.name ?? `Usuário #${err.userId}`,
+                    username: peer?.username ?? '',
+                });
+            }
+            setError(errorMessage(err));
+        } finally {
+            if (sendLock.current === operation) {
+                sendLock.current = undefined;
+                if (ticket.isCurrent()) setSending(false);
+            }
+        }
+    };
+    return (
+        <ScreenTemplate scrollable={false}>
+            <View style={styles.header}>
+                <Button
+                    title="Voltar"
+                    variant="secondary"
+                    onPress={() => navigation.goBack()}
+                />
+                <Label variant="subtitle" style={{ flex: 1 }}>
+                    {title}
+                </Label>
+                <Button title="Info" variant="secondary" onPress={onInfo} />
+            </View>
+            <Label variant="caption" style={styles.banner}>
+                🔒 Mensagens e arquivos cifrados no dispositivo
+            </Label>
+            <ErrorMessage message={error ?? pollError} />
+            {loading && <ActivityIndicator />}
+            <FlatList
+                data={messages}
+                keyExtractor={(m) => m.id}
+                inverted
+                contentContainerStyle={{ paddingVertical: 12 }}
+                ListEmptyComponent={
+                    !loading ? (
+                        <Label>Nenhuma mensagem nesta conversa.</Label>
+                    ) : undefined
+                }
+                ListFooterComponent={
+                    hasMore ? (
+                        <Button
+                            title="Carregar mensagens anteriores"
+                            variant="secondary"
+                            isLoading={older}
+                            onPress={loadOlder}
+                        />
+                    ) : undefined
+                }
+                renderItem={({ item }) => (
+                    <View>
+                        <MessageBubble
+                            message={item}
+                            onOpenAttachment={() => {
+                                const attachment = item.source.attachments[0];
+                                if (attachment && item.file)
+                                    navigation.navigate('FileViewer', {
+                                        fileName: item.file.name,
+                                        fileSize: formatBytes(item.file.size),
+                                        attachmentId: attachment.id,
+                                        metadata: item.file,
+                                        isIncoming: !item.isMine,
+                                    });
+                            }}
+                        />
+                        {item.changedUserId && (
+                            <Button
+                                title="Verificar código alterado"
+                                variant="secondary"
+                                onPress={() =>
+                                    navigation.navigate('VerifyContact', {
+                                        userId: String(item.changedUserId),
+                                        name: item.source.sender.name,
+                                        username: item.source.sender.username,
+                                    })
+                                }
+                            />
+                        )}
+                    </View>
+                )}
+            />
+            <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                style={[
+                    styles.composer,
+                    { paddingBottom: Math.max(spacing.sm, insets.bottom) },
+                ]}
+            >
+                <Input
+                    accessibilityLabel="Mensagem"
+                    placeholder="Escreva uma mensagem"
+                    multiline
+                    value={text}
+                    onChangeText={setText}
+                    editable={!sending}
+                    style={{ minHeight: 48, maxHeight: 120 }}
+                />
+                <View style={styles.composerActions}>
+                    <Button
+                        title="Anexar"
+                        variant="secondary"
+                        disabled={!conversation || loading || sending}
+                        onPress={() => send(true)}
+                    />
+                    <Button
+                        title="Enviar"
+                        disabled={!conversation || loading || !text.trim()}
+                        isLoading={sending}
+                        onPress={() => send()}
+                    />
+                </View>
+            </KeyboardAvoidingView>
+        </ScreenTemplate>
+    );
+}
+const styles = StyleSheet.create({
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+        marginBottom: spacing.sm,
+    },
+    banner: { backgroundColor: colors.protection, padding: spacing.sm },
+    composerActions: { flexDirection: 'row', gap: spacing.sm },
+    composer: { gap: spacing.sm, paddingVertical: spacing.sm },
+});

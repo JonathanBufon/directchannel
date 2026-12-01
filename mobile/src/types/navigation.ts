@@ -11,6 +11,7 @@ export type RootStackParamList = {
     Main: undefined;
     SearchUsers: undefined;
     Chat: {
+        conversationId?: number;
         userId: string;
         name: string;
         username: string;
@@ -19,6 +20,8 @@ export type RootStackParamList = {
         fileName: string;
         fileSize: string;
         isIncoming?: boolean;
+        attachmentId?: number;
+        metadata?: import('./api').FileMetadata;
     };
     ContactInfo: {
         userId: string;
@@ -101,16 +104,31 @@ export type RootNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 export type ChatRouteProp = RouteProp<RootStackParamList, 'Chat'>;
 export type FileViewerRouteProp = RouteProp<RootStackParamList, 'FileViewer'>;
 export type ContactInfoRouteProp = RouteProp<RootStackParamList, 'ContactInfo'>;
-export type VerifyContactRouteProp = RouteProp<RootStackParamList, 'VerifyContact'>;
+export type VerifyContactRouteProp = RouteProp<
+    RootStackParamList,
+    'VerifyContact'
+>;
 export type GroupChatRouteProp = RouteProp<RootStackParamList, 'GroupChat'>;
 export type GroupInfoRouteProp = RouteProp<RootStackParamList, 'GroupInfo'>;
 export type ManageGroupRouteProp = RouteProp<RootStackParamList, 'ManageGroup'>;
 export type LeaveGroupRouteProp = RouteProp<RootStackParamList, 'LeaveGroup'>;
 export type CodeChangedRouteProp = RouteProp<RootStackParamList, 'CodeChanged'>;
-export type BlockContactRouteProp = RouteProp<RootStackParamList, 'BlockContact'>;
-export type ResetPasswordRouteProp = RouteProp<RootStackParamList, 'ResetPassword'>;
+export type BlockContactRouteProp = RouteProp<
+    RootStackParamList,
+    'BlockContact'
+>;
+export type ResetPasswordRouteProp = RouteProp<
+    RootStackParamList,
+    'ResetPassword'
+>;
 export type ReportUserRouteProp = RouteProp<RootStackParamList, 'ReportUser'>;
 export type ReportSentRouteProp = RouteProp<RootStackParamList, 'ReportSent'>;
-export type AdminManageAccountRouteProp = RouteProp<RootStackParamList, 'AdminManageAccount'>;
-export type AdminReviewReportRouteProp = RouteProp<RootStackParamList, 'AdminReviewReport'>;
+export type AdminManageAccountRouteProp = RouteProp<
+    RootStackParamList,
+    'AdminManageAccount'
+>;
+export type AdminReviewReportRouteProp = RouteProp<
+    RootStackParamList,
+    'AdminReviewReport'
+>;
 export type MainTabNavigationProp = BottomTabNavigationProp<MainTabParamList>;

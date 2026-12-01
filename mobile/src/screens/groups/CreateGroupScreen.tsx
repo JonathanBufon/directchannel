@@ -1,4 +1,8 @@
 // mobile/src/screens/groups/CreateGroupScreen.tsx
+import { api } from '../../services/api';
+import { errorMessage } from '../../services/http';
+import { UserSearch } from '../../components/molecules/UserSearch';
+import type { PublicUser } from '../../types/api';
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, ScrollView, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -9,65 +13,67 @@ import { Input } from '../../components/atoms/Input';
 import { Button } from '../../components/atoms/Button';
 import { colors, spacing, radii } from '../../theme';
 
-// Contatos elegíveis para adição no grupo (Pág. 11 e 25)
-const AVAILABLE_CONTACTS = [
-    { id: 'usr_marina', name: 'Marina Costa', username: '@marina' },
-    { id: 'usr_pedro', name: 'Pedro Lima', username: '@pedro' },
-    { id: 'usr_ana', name: 'Ana Souza', username: '@ana' },
-];
-
 export const CreateGroupScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
     const [groupName, setGroupName] = useState('');
-    const [searchContact, setSearchContact] = useState('');
-    const [selectedIds, setSelectedIds] = useState<string[]>(['usr_marina', 'usr_pedro', 'usr_ana']);
+    const [selected, setSelected] = useState<PublicUser[]>([]);
+    const selectedIds = selected.map((u) => String(u.id));
     const [isLoading, setIsLoading] = useState(false);
 
-    // Toggle imutável para seleção múltipla
-    const toggleContact = (id: string) => {
-        setSelectedIds((prev) =>
-            prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    const toggleContact = (id: string) =>
+        setSelected((prev) => prev.filter((u) => String(u.id) !== id));
+    const select = (user: PublicUser) =>
+        setSelected((prev) =>
+            prev.some((u) => u.id === user.id)
+                ? prev.filter((u) => u.id !== user.id)
+                : [...prev, user],
         );
-    };
 
     const handleCreateGroup = async () => {
         const trimmed = groupName.trim();
-        if (!trimmed) {
-            Alert.alert('Campo Obrigatório', 'Informe o nome do grupo.');
+        if (trimmed.length < 3) {
+            Alert.alert(
+                'Campo Obrigatório',
+                'Informe um nome com pelo menos três caracteres.',
+            );
             return;
         }
         if (selectedIds.length === 0) {
-            Alert.alert('Participantes', 'Selecione ao menos um participante para o grupo.');
+            Alert.alert(
+                'Participantes',
+                'Selecione ao menos um participante para o grupo.',
+            );
             return;
         }
 
         setIsLoading(true);
         try {
-            // Simulação da geração de chaves coletivas e registro do grupo
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-
+            const group = await api.createGroup(
+                trimmed,
+                selected.map((u) => u.id),
+            );
             navigation.replace('GroupChat', {
-                groupId: `grp_${Date.now()}`,
-                groupName: trimmed,
-                memberCount: selectedIds.length + 1, // Participantes + criador (Você)
+                groupId: String(group.id),
+                groupName: group.name,
+                memberCount: group.member_count,
             });
-        } catch {
-            Alert.alert('Erro', 'Não foi possível criar o grupo.');
+        } catch (error) {
+            Alert.alert('Erro', errorMessage(error));
         } finally {
             setIsLoading(false);
         }
     };
 
-    const filteredContacts = AVAILABLE_CONTACTS.filter((c) =>
-        c.name.toLowerCase().includes(searchContact.toLowerCase()) ||
-        c.username.toLowerCase().includes(searchContact.toLowerCase())
-    );
+    const filteredContacts = selected;
 
     return (
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
             <View style={styles.header}>
-                <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
+                <Pressable
+                    onPress={() => navigation.goBack()}
+                    style={styles.backButton}
+                >
                     <Label variant="title" style={styles.backIcon}>
                         ‹
                     </Label>
@@ -90,48 +96,51 @@ export const CreateGroupScreen: React.FC = () => {
                 />
             </View>
 
-            {/* Campo: Buscar Participante */}
             <View style={styles.fieldBox}>
-                <Label variant="body" style={styles.fieldLabel}>
-                    Buscar participante
-                </Label>
-                <Input
-                    placeholder="@identificador"
-                    value={searchContact}
-                    onChangeText={setSearchContact}
-                    autoCapitalize="none"
-                    style={styles.input}
+                <UserSearch
+                    onSelect={select}
+                    selected={selected.map((u) => u.id)}
                 />
             </View>
 
             {/* Lista de Seleção com Checkbox */}
             <View style={styles.contactsCard}>
                 {filteredContacts.map((contact) => {
-                    const isSelected = selectedIds.includes(contact.id);
+                    const isSelected = selectedIds.includes(String(contact.id));
                     return (
                         <Pressable
                             key={contact.id}
-                            onPress={() => toggleContact(contact.id)}
+                            onPress={() => toggleContact(String(contact.id))}
                             style={styles.contactRow}
                         >
                             <View
                                 style={[
                                     styles.checkbox,
-                                    isSelected ? styles.checkboxSelected : styles.checkboxUnselected,
+                                    isSelected
+                                        ? styles.checkboxSelected
+                                        : styles.checkboxUnselected,
                                 ]}
                             >
                                 {isSelected ? (
-                                    <Label variant="body" style={styles.checkmark}>
+                                    <Label
+                                        variant="body"
+                                        style={styles.checkmark}
+                                    >
                                         ✓
                                     </Label>
                                 ) : null}
                             </View>
 
                             <View style={styles.contactInfo}>
-                                <Label variant="body" style={styles.contactName}>
+                                <Label
+                                    variant="body"
+                                    style={styles.contactName}
+                                >
                                     {contact.name}
                                 </Label>
-                                <Label variant="caption">{contact.username}</Label>
+                                <Label variant="caption">
+                                    {contact.username}
+                                </Label>
                             </View>
                         </Pressable>
                     );

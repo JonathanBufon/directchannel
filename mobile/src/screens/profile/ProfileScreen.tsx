@@ -3,10 +3,13 @@ import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, Pressable, Image, Alert } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { RootNavigationProp } from '../../types/navigation';
+import { api } from '../../services/api';
+import { refreshProfile, logout } from '../../services/auth';
+import { errorMessage } from '../../services/http';
 import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { Label } from '../../components/atoms/Label';
 import { colors, spacing, radii, dimensions } from '../../theme';
-import { getUserProfile, clearUserSession, UserProfile } from '../../services/storage';
+import { getUserProfile, UserProfile } from '../../services/storage';
 
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<RootNavigationProp>();
@@ -16,27 +19,38 @@ export const ProfileScreen: React.FC = () => {
   useFocusEffect(
     useCallback(() => {
       async function loadProfile() {
-        const storedProfile = await getUserProfile();
+        const storedProfile = await refreshProfile();
         if (storedProfile) {
           setUser(storedProfile);
         }
       }
-      loadProfile();
-    }, [])
+      loadProfile().catch((error) => Alert.alert('Erro', errorMessage(error)));
+    }, []),
   );
 
   const handleLogout = async () => {
-    Alert.alert('Sair da conta', 'Deseja realmente encerrar sua sessão neste aparelho?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Sair',
-        style: 'destructive',
-        onPress: async () => {
-          await clearUserSession();
-          navigation.replace('Login');
+    Alert.alert(
+      'Sair da conta',
+      'Deseja realmente encerrar sua sessão neste aparelho?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Sair',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await logout();
+              navigation.reset({
+                index: 0,
+                routes: [{ name: 'Login' }],
+              });
+            } catch (error) {
+              Alert.alert('Não foi possível sair', errorMessage(error));
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const initial = user?.name ? user.name.slice(0, 2).toUpperCase() : 'SP';
@@ -54,7 +68,10 @@ export const ProfileScreen: React.FC = () => {
       <View style={styles.profileSummary}>
         <View style={styles.avatar}>
           {user?.avatarUri ? (
-            <Image source={{ uri: user.avatarUri }} style={styles.avatarImage} />
+            <Image
+              source={{ uri: user.avatarUri }}
+              style={styles.avatarImage}
+            />
           ) : (
             <Label variant="title" style={styles.avatarText}>
               {initial}
@@ -66,7 +83,9 @@ export const ProfileScreen: React.FC = () => {
           {user?.name ?? 'Seu perfil'}
         </Label>
         <Label variant="caption" style={styles.username}>
-          {user?.username ?? '@seuusuario'}
+          {user?.username
+            ? `@${user.username.replace(/^@/, '')}`
+            : '@seuusuario'}
         </Label>
       </View>
 
@@ -84,33 +103,36 @@ export const ProfileScreen: React.FC = () => {
             ›
           </Label>
         </Pressable>
-        {/* 2. Privacidade (T18) */}   
+        {/* 2. Privacidade (T18) */}
         <Pressable
-            style={styles.menuRow}
-            onPress={() => navigation.navigate('Privacy')}
+          style={styles.menuRow}
+          onPress={() => navigation.navigate('Privacy')}
         >
-            <Label variant="body" style={styles.menuText}>
-                Privacidade
-            </Label>
-            <Label variant="title" style={styles.chevron}>
-                ›
-            </Label>
+          <Label variant="body" style={styles.menuText}>
+            Privacidade
+          </Label>
+          <Label variant="title" style={styles.chevron}>
+            ›
+          </Label>
         </Pressable>
         {/* 3. Contatos Bloqueados (T19) */}
         <Pressable
-            style={styles.menuRow}
-            onPress={() => navigation.navigate('BlockedContacts')}
+          style={styles.menuRow}
+          onPress={() => navigation.navigate('BlockedContacts')}
         >
-            <Label variant="body" style={styles.menuText}>
-                Contatos bloqueados
-            </Label>
-            <Label variant="title" style={styles.chevron}>
-                ›
-            </Label>
+          <Label variant="body" style={styles.menuText}>
+            Contatos bloqueados
+          </Label>
+          <Label variant="title" style={styles.chevron}>
+            ›
+          </Label>
         </Pressable>
 
         {/* 4. Sair da Conta (Logout Atômico) */}
-        <Pressable style={[styles.menuRow, styles.lastRow]} onPress={handleLogout}>
+        <Pressable
+          style={[styles.menuRow, styles.lastRow]}
+          onPress={handleLogout}
+        >
           <Label variant="body" style={styles.logoutText}>
             Sair da conta
           </Label>

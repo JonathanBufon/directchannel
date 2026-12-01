@@ -1,14 +1,23 @@
 // mobile/src/screens/auth/ResetPasswordScreen.tsx
+import { api } from '../../services/api';
+import { errorMessage } from '../../services/http';
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, Alert } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { RootNavigationProp, ResetPasswordRouteProp } from '../../types/navigation';
+import {
+    RootNavigationProp,
+    ResetPasswordRouteProp,
+} from '../../types/navigation';
 import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
 import { FormField } from '../../components/molecules/FormField';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { colors, spacing, radii } from '../../theme';
-import { validatePassword, validatePasswordConfirmation, getFirstError } from '../../utils/validation';
+import {
+    validatePassword,
+    validatePasswordConfirmation,
+    getFirstError,
+} from '../../utils/validation';
 
 export const ResetPasswordScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -21,9 +30,14 @@ export const ResetPasswordScreen: React.FC = () => {
     const [isLoading, setIsLoading] = useState(false);
 
     const errors = {
-        code: !code.trim() ? 'Informe o código recebido.' : null,
+        code: !/^\d{6}$/.test(code)
+            ? 'Informe o código de seis dígitos recebido.'
+            : null,
         password: validatePassword(password, { requireMinLength: true }),
-        confirmPassword: validatePasswordConfirmation(password, confirmPassword),
+        confirmPassword: validatePasswordConfirmation(
+            password,
+            confirmPassword,
+        ),
     };
 
     const markTouched = (field: string) => {
@@ -38,16 +52,25 @@ export const ResetPasswordScreen: React.FC = () => {
 
         setIsLoading(true);
         try {
-            // Simulação da atualização de senha no servidor
-            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await api.reset({
+                email: route.params.email ?? '',
+                code,
+                password,
+                password_confirmation: confirmPassword,
+            });
 
             Alert.alert(
                 'Senha Atualizada',
                 'Sua senha foi redefinida com sucesso. Faça login com suas novas credenciais.',
-                [{ text: 'Ir para o Login', onPress: () => navigation.replace('Login') }]
+                [
+                    {
+                        text: 'Ir para o Login',
+                        onPress: () => navigation.replace('Login'),
+                    },
+                ],
             );
-        } catch {
-            Alert.alert('Erro', 'Não foi possível redefinir sua senha.');
+        } catch (error) {
+            Alert.alert('Erro', errorMessage(error));
         } finally {
             setIsLoading(false);
         }
@@ -55,7 +78,10 @@ export const ResetPasswordScreen: React.FC = () => {
 
     const renderHeader = () => (
         <View style={styles.header}>
-            <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
+            <Pressable
+                onPress={() => navigation.goBack()}
+                style={styles.backButton}
+            >
                 <Label variant="title" style={styles.backIcon}>
                     ‹
                 </Label>
@@ -101,7 +127,9 @@ export const ResetPasswordScreen: React.FC = () => {
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     onBlur={() => markTouched('confirmPassword')}
-                    errorMessage={touched.confirmPassword ? errors.confirmPassword : null}
+                    errorMessage={
+                        touched.confirmPassword ? errors.confirmPassword : null
+                    }
                     secureTextEntry
                 />
 

@@ -8,9 +8,17 @@ import { FormField } from '../../components/molecules/FormField';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { colors, spacing, radii } from '../../theme';
-import { getUserProfile, saveUserProfile, UserProfile } from '../../services/storage';
+import { getUserProfile } from '../../services/storage';
+import { sessionScope } from '../../services/api';
+import { cacheUser, refreshProfile } from '../../services/auth';
+import { errorMessage } from '../../services/http';
 import { capturePhoto, pickImageFromGallery } from '../../services/natives';
-import { validateName, validateUsername, validateEmail, getFirstError } from '../../utils/validation';
+import {
+    validateName,
+    validateUsername,
+    validateEmail,
+    getFirstError,
+} from '../../utils/validation';
 
 export const EditProfileScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -18,6 +26,9 @@ export const EditProfileScreen: React.FC = () => {
     const [name, setName] = useState('');
     const [username, setUsername] = useState('');
     const [email, setEmail] = useState('');
+    const [originalEmail, setOriginalEmail] = useState('');
+    const [currentPassword, setCurrentPassword] = useState('');
+    const [loaded, setLoaded] = useState(false);
     const [avatarUri, setAvatarUri] = useState<string | null>(null);
 
     const [touched, setTouched] = useState<{ [key: string]: boolean }>({});
@@ -26,15 +37,19 @@ export const EditProfileScreen: React.FC = () => {
 
     useEffect(() => {
         async function loadCurrent() {
-            const profile = await getUserProfile();
+            const profile = await refreshProfile();
             if (profile) {
                 setName(profile.name);
                 setUsername(profile.username);
                 setEmail(profile.email);
+                setOriginalEmail(profile.email);
+                setLoaded(true);
                 setAvatarUri(profile.avatarUri ?? null);
             }
         }
-        loadCurrent();
+        loadCurrent().catch((error) =>
+            Alert.alert('Erro', errorMessage(error)),
+        );
     }, []);
 
     const errors = {
@@ -79,21 +94,22 @@ export const EditProfileScreen: React.FC = () => {
 
         setIsLoading(true);
         try {
-            const updatedProfile: UserProfile = {
-                id: 'usr_me',
+            const scope = await sessionScope();
+            const user = await scope.api.updateProfile({
                 name: name.trim(),
-                username: username.trim(),
+                username: username.trim().replace(/^@/, ''),
                 email: email.trim(),
-                avatarUri,
-            };
-
-            await saveUserProfile(updatedProfile);
+                ...(email.trim() !== originalEmail
+                    ? { current_password: currentPassword }
+                    : {}),
+            });
+            await cacheUser(user, scope.token, avatarUri);
 
             Alert.alert('Sucesso', 'Perfil atualizado com sucesso.', [
                 { text: 'OK', onPress: () => navigation.goBack() },
             ]);
-        } catch {
-            Alert.alert('Erro', 'Não foi possível salvar as alterações.');
+        } catch (error) {
+            Alert.alert('Erro', errorMessage(error));
         } finally {
             setIsLoading(false);
         }
@@ -105,7 +121,10 @@ export const EditProfileScreen: React.FC = () => {
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
             <View style={styles.header}>
-                <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
+                <Pressable
+                    onPress={() => navigation.goBack()}
+                    style={styles.backButton}
+                >
                     <Label variant="title" style={styles.backIcon}>
                         ‹
                     </Label>
@@ -119,7 +138,10 @@ export const EditProfileScreen: React.FC = () => {
             <View style={styles.avatarSection}>
                 <View style={styles.avatarWrapper}>
                     {avatarUri ? (
-                        <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
+                        <Image
+                            source={{ uri: avatarUri }}
+                            style={styles.avatarImage}
+                        />
                     ) : (
                         <View style={styles.avatarPlaceholder}>
                             <Label variant="title" style={styles.avatarText}>
@@ -181,9 +203,21 @@ export const EditProfileScreen: React.FC = () => {
                     autoCorrect={false}
                 />
 
+                {email.trim() !== originalEmail && (
+                    <FormField
+                        label="Senha atual para alterar o e-mail"
+                        value={currentPassword}
+                        onChangeText={setCurrentPassword}
+                        secureTextEntry
+                    />
+                )}
+                <Label variant="caption">
+                    A foto de perfil fica salva apenas neste aparelho.
+                </Label>
                 {/* Botão Salvar */}
                 <Button
                     title="Salvar"
+                    disabled={!loaded}
                     variant="primary"
                     isLoading={isLoading}
                     onPress={handleSave}
@@ -191,7 +225,10 @@ export const EditProfileScreen: React.FC = () => {
                 />
 
                 {/* Botão Cancelar */}
-                <Pressable onPress={() => navigation.goBack()} style={styles.cancelLink}>
+                <Pressable
+                    onPress={() => navigation.goBack()}
+                    style={styles.cancelLink}
+                >
                     <Label variant="body" style={styles.cancelText}>
                         Cancelar ›
                     </Label>

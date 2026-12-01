@@ -34,7 +34,7 @@ env: ## Cria infra/.env, backend/.env e mobile/.env se não existirem
 	@sed -i "s|^DB_PASSWORD=.*|$$(grep '^DB_PASSWORD=' infra/.env)|" backend/.env
 	@test -f mobile/.env || { \
 		IP=$$(hostname -I | awk '{print $$1}'); \
-		sed "s/SEU_IP_LOCAL/$$IP/" mobile/.env.example > mobile/.env; \
+		sed "s/SEU_IP_LOCAL/$$IP/; s/:8010/:$(API_PORT)/" mobile/.env.example > mobile/.env; \
 		echo "mobile/.env criado apontando para $$IP"; }
 
 build: ## Constrói a imagem da API
@@ -66,8 +66,10 @@ migrate: ## Roda as migrations
 fresh: ## Recria o banco do zero com seeders
 	$(EXEC) php artisan migrate:fresh --seed
 
-test: ## Roda os testes do backend
-	$(EXEC) php artisan test
+test: ## Roda os testes do backend em banco isolado
+	$(COMPOSE) exec -T postgres psql -U directchannel -d postgres -v ON_ERROR_STOP=1 -f - < infra/scripts/create-test-database.sql
+	$(COMPOSE) exec -e APP_ENV=testing -e DB_DATABASE=directchannel_testing api php artisan config:clear
+	$(COMPOSE) exec -e APP_ENV=testing -e DB_DATABASE=directchannel_testing api php artisan test
 
 tinker: ## Abre o Tinker
 	$(EXEC) php artisan tinker

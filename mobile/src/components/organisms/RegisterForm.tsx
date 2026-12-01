@@ -20,6 +20,7 @@ export interface RegisterFormData {
     username: string;
     email: string;
     password: string;
+    password_confirmation: string;
 }
 
 export interface RegisterFormProps {
@@ -28,7 +29,10 @@ export interface RegisterFormProps {
     errorMessage?: string | null;
 }
 
-type TouchedFields = Record<keyof RegisterFormData | 'confirmPassword', boolean>;
+type TouchedFields = Record<
+    keyof Omit<RegisterFormData, 'password_confirmation'> | 'confirmPassword',
+    boolean
+>;
 
 export const RegisterForm: React.FC<RegisterFormProps> = ({
     onSubmit,
@@ -57,7 +61,10 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         username: validateUsername(username),
         email: validateEmail(email),
         password: validatePassword(password, { requireMinLength: true }),
-        confirmPassword: validatePasswordConfirmation(password, confirmPassword),
+        confirmPassword: validatePasswordConfirmation(
+            password,
+            confirmPassword,
+        ),
     };
 
     const markTouched = (field: keyof TouchedFields) => {
@@ -84,6 +91,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
             username: username.trim(),
             email: email.trim(),
             password,
+            password_confirmation: confirmPassword,
         });
     };
 
@@ -156,7 +164,9 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 onBlur={() => markTouched('confirmPassword')}
-                errorMessage={touched.confirmPassword ? errors.confirmPassword : null}
+                errorMessage={
+                    touched.confirmPassword ? errors.confirmPassword : null
+                }
                 secureTextEntry
                 returnKeyType="done"
                 onSubmitEditing={handleSubmit}

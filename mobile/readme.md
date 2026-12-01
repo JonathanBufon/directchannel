@@ -1,58 +1,97 @@
-# DirectChannel - Frontend Mobile
+# DirectChannel — Mobile
 
-Aplicativo móvel desenvolvido com **React Native** e **Expo**, seguindo a metodologia **Atomic Design**, tipagem estrita com **TypeScript** e padrões de segurança com validação no cliente.
+App React Native + Expo, com TypeScript e componentes organizados em Atomic Design. As telas consomem a API Laravel em `backend/`.
 
----
+## Executar
 
-## 📋 Pré-requisitos
+Use Node.js 22.13 ou superior compatível com o Expo SDK 58, Docker Compose e Expo Go no celular ou emulador.
 
-Antes de iniciar, certifique-se de ter instalado em sua máquina:
-- **Node.js** (versão 18 LTS ou 20 LTS recomendada)
-- **npm** ou **yarn**
-- **Dispositivo Físico:** App **Expo Go** instalado no celular ([Android](https://play.google.com/store/apps/details?id=host.exp.exponent) / [iOS](https://apps.apple.com/app/expo-go/id982107779)) **OU**
-- **Emulador:** Android Studio (com dispositivo virtual configurado) ou Xcode (macOS).
+Na raiz do repositório:
 
----
-
-## 🚀 Como executar o projeto
-
-1. **Acesse a pasta do frontend:**
-   ```bash
-   cd mobile
-   ```
-
-2. **Instale as dependências:**
-   ```bash
-   npm install
-   ```
-
-3. **Inicie o servidor de desenvolvimento do Expo:**
-   ```bash
-   npx expo start
-   ```
-
-4. **Abra o aplicativo:**
-   - **No celular físico:** Abra o aplicativo **Expo Go** e escaneie o código QR gerado no terminal.
-     *(Certifique-se de que o computador e o celular estejam conectados na mesma rede Wi-Fi).*
-   - **No emulador Android:** Com o emulador já aberto, pressione a tecla `a` no terminal.
-   - **No simulador iOS (macOS):** Pressione a tecla `i` no terminal.
-   - **Se houver erro de cache:** Execute `npx expo start -c`.
-
----
-
-## 🏛️ Estrutura e Padrões de Código
-
-O código segue a arquitetura **Atomic Design**:
-
-- `src/theme/`: Tokens centralizados de cores, tipografia, espaçamentos e raios (sem valores soltos no código).
-- `src/utils/`: Funções puras de utilidades e validações sem JSX (`validation.ts`).
-- `src/components/atoms/`: Componentes visuais mínimos sem lógica de negócio (`Label`, `Input`, `Button`).
-- `src/components/molecules/`: Junção de átomos com propósito (`FormField`, `ErrorMessage`).
-- `src/components/templates/`: Esqueletos de layout e gestão de teclado (`CenteredTemplate`).
-- `src/components/organisms/`: Seções completas de tela; gerenciam estado de input mas **não chamam API nem navegação diretamente** (`LoginForm`).
-- `src/screens/`: Telas "inteligentes" que conectam serviços, navegação e templates (`LoginScreen`).
-
-### Convenções de desenvolvimento:
-- Identificadores (arquivos, variáveis, funções, componentes): **Inglês**.
-- Comentários explicativos: **Português**.
+```sh
+make dev
+make mobile
 ```
+
+Configure `mobile/.env` com a URL acessível pelo aparelho:
+
+```dotenv
+EXPO_PUBLIC_API_URL=http://SEU_IP_LOCAL:8010/api
+```
+
+Use a porta `API_PORT` de `infra/.env` (por exemplo, `8020`). No aparelho físico, use o IP do computador na mesma rede Wi-Fi; no emulador Android, normalmente `10.0.2.2`. Reinicie o Expo com `npx expo start --clear` após alterar o `.env`. A variável é incorporada ao bundle, portanto não deve conter segredos.
+
+## Integração
+
+- Cadastro, login e restauração de sessão usam tokens Sanctum reais, guardados no SecureStore. O app valida a sessão por `/me`; respostas 401 limpam a sessão e retornam ao login. Sair revoga o token no servidor antes de limpar a sessão local; falhas de rede permitem tentar novamente.
+- O servidor determina o acesso administrativo por `is_admin`. Não existe acesso por e-mail contendo “admin” nem atalho de demonstração.
+- Perfil, privacidade, pesquisa, conversas, grupos, bloqueios, denúncias e administração usam os endpoints existentes. Pesquisa, histórico e listas paginadas respeitam seus cursores/páginas. A foto de perfil continua local porque a API não possui endpoint para avatar.
+- A conversa aberta consulta mensagens a cada quatro segundos, suspende as consultas em segundo plano e recupera páginas pendentes ao voltar. WebSocket e notificações push de mensagens ainda não estão implementados.
+- Arquivar uma conversa direta encerra a participação do usuário, conforme o contrato atual do backend. Para receber novamente, reabra a conversa pela pesquisa. A opção não é oferecida para grupos, que possuem seu próprio fluxo de saída.
+- Bloqueio administrativo impede novos logins; o contrato atual do Laravel mantém sessões já emitidas. Configurações administrativas são somente leitura. Edição/exclusão de mensagens e anexos não são oferecidas porque esses endpoints retornam 501.
+- Recuperação de senha usa o código de seis dígitos enviado pelo Laravel. Com `MAIL_MAILER=log`, o código fica no log local do backend; envio de e-mail exige configurar o transporte de correio.
+
+## Mensagens e arquivos cifrados
+
+`services/envelope.ts` usa as primitivas `box`, `secretbox` e assinaturas Ed25519 do TweetNaCl. `services/crypto.ts` fornece aleatoriedade nativa via Expo Crypto, mantém a chave privada no SecureStore por conta/API e publica somente a chave pública. Uma chave aleatória por mensagem cifra o conteúdo, e cada participante ativo recebe sua própria cópia cifrada dessa chave. O remetente assina o conteúdo cifrado e as chaves destinadas a cada participante. O servidor recebe apenas o envelope assinado em base64. A assinatura impede que outro participante reutilize a chave compartilhada para se passar pelo remetente.
+
+Anexos são cifrados antes do upload, com nome de transporte `encrypted.bin`. Nome original, tipo e chave do arquivo ficam dentro do envelope da mensagem. O download exige autenticação e o arquivo é decifrado localmente antes da abertura no aplicativo escolhido. A cópia temporária do app é removida após fechar o compartilhamento; aplicativos externos podem conservar suas próprias cópias.
+
+A primeira chave de um contato é fixada localmente (TOFU). Mudanças bloqueiam novos envios até conferir o código em “Verificar contato”. Os dois aparelhos exibem o mesmo hash SHA-256 do par de chaves. A confirmação verifica novamente se a chave ainda é a que foi mostrada. Chaves públicas anteriores aceitas são conservadas para validar mensagens antigas.
+
+Este protocolo inicial não implementa Double Ratchet, sigilo futuro nem sincronização/backup das chaves entre aparelhos. Reinstalar ou perder as chaves pode tornar o histórico indecifrável. Novos membros não recebem chaves de mensagens antigas. Ambos os usuários devem entrar nesta versão do app para publicar chaves compatíveis. A revisão usa envelopes e chaves públicas na versão 2; mensagens experimentais da versão 1 sem assinatura são recusadas, e contatos com chaves antigas precisam atualizar o app e conferir novamente o código de segurança. Use HTTPS ao disponibilizar a API fora do ambiente local.
+
+Referências das primitivas e APIs: [TweetNaCl](https://github.com/dchest/tweetnacl-js), [Expo Crypto](https://docs.expo.dev/versions/latest/sdk/crypto/), [FileSystem](https://docs.expo.dev/versions/latest/sdk/filesystem-legacy/) e [Sharing](https://docs.expo.dev/versions/latest/sdk/sharing/).
+
+## Verificação
+
+```sh
+cd mobile
+npm ci
+npm run typecheck
+npm test
+npx expo export --platform android --output-dir /tmp/directchannel-mobile-export
+```
+
+Os testes unitários cobrem Bearer, erros 401/422, timeout, multipart, respostas binárias, envelopes para múltiplos participantes, autenticação de conteúdo e isolamento entre conversas.
+
+O teste de integração usa os mesmos métodos de `services/endpoints.ts` consumidos pelo app e uma API real. Use somente o banco dedicado `directchannel_testing`. A partir da raiz, execute primeiro a suíte Laravel, que prepara esse banco, e depois o seeder:
+
+```sh
+make test
+docker compose -f infra/compose.yaml run --rm --no-deps \
+  -e DB_DATABASE=directchannel_testing api php artisan db:seed --force
+```
+
+O seeder deve ser executado uma vez após `make test`, pois não é idempotente. Suba uma API separada em um terminal:
+
+```sh
+docker compose -f infra/compose.yaml run --rm --no-deps \
+  --name directchannel-mobile-check -p 127.0.0.1:8021:8000 \
+  -e DB_DATABASE=directchannel_testing api \
+  php artisan serve --no-reload --host=0.0.0.0 --port=8000
+```
+
+`--no-reload` é obrigatório: sem ele, `artisan serve` pode remover a variável `DB_DATABASE` do processo filho e usar o banco definido em `backend/.env`.
+
+Em outro terminal (limpe somente o cache da API de teste antes de repetir, para não acumular o limite de tentativas de login):
+
+```sh
+docker exec directchannel-mobile-check php artisan cache:clear
+cd mobile
+DIRECTCHANNEL_TEST_API_URL=http://127.0.0.1:8021/api npm run test:integration
+```
+
+O teste cria contas temporárias, valida mensagens/anexos cifrados e assinados entre clientes distintos, paginação, grupos (incluindo a saída do último membro), bloqueios, denúncias, administração e revogação por logout. A conta administrativa vem do seeder local. Não execute `make test` enquanto esse teste estiver rodando, pois ambos usam o banco dedicado. Finalize com Ctrl+C no terminal da API de teste.
+
+## Organização
+
+- `src/types/api.ts`: contratos de dados do Laravel.
+- `src/services/http.ts`: transporte HTTP com timeout e tratamento de erros.
+- `src/services/endpoints.ts`: contratos de endpoints independentes do runtime nativo.
+- `src/services/api.ts`: configuração Expo e expiração de sessão.
+- `src/services/auth.ts`, `storage.ts`, `session.ts`: autenticação e persistência serializada, com proteção contra respostas de sessões antigas.
+- `src/services/crypto.ts`, `envelope.ts`, `files.ts`: chaves, mensagens e arquivos.
+- `src/services/activity.ts`, `history.ts`, `groups.ts`: cancelamento por tela, recuperação de páginas e regras de saída de grupos.
+- `src/hooks/useRemote.ts`: recarga ao ganhar foco e descarte de respostas antigas.
+- `src/components/`, `src/screens/`, `src/theme/`: componentes, fluxos de tela e identidade visual.
