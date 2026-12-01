@@ -1,4 +1,7 @@
 // mobile/src/screens/groups/GroupsScreen.tsx
+import { api } from '../../services/api';
+import { useRemote } from '../../hooks/useRemote';
+import { RemoteState } from '../../components/molecules/RemoteState';
 import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, FlatList } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -10,18 +13,15 @@ import { GroupRow, GroupData } from '../../components/molecules/GroupRow';
 import { listVirtualizationConfig } from '../../constants/list';
 import { colors, spacing, radii } from '../../theme';
 
-// Dados iniciais com o grupo especificado no PDF (Pág. 10 e 24)
-const INITIAL_GROUPS: GroupData[] = [
-    {
-        id: 'grp_equipe_projeto',
-        name: 'Equipe do projeto',
-        memberCount: 4,
-    },
-];
-
 export const GroupsScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
-    const [groups] = useState<GroupData[]>(INITIAL_GROUPS);
+    const remote = useRemote(useCallback(() => api.groups(), []));
+    const groups: GroupData[] =
+        remote.data?.data.map((g) => ({
+            id: String(g.id),
+            name: g.name,
+            memberCount: g.member_count,
+        })) ?? [];
 
     const handleOpenGroup = useCallback(
         (group: GroupData) => {
@@ -31,14 +31,14 @@ export const GroupsScreen: React.FC = () => {
                 memberCount: group.memberCount,
             });
         },
-        [navigation]
+        [navigation],
     );
 
     const renderItem = useCallback(
         ({ item }: { item: GroupData }) => (
             <GroupRow group={item} onPress={handleOpenGroup} />
         ),
-        [handleOpenGroup]
+        [handleOpenGroup],
     );
 
     const keyExtractor = useCallback((item: GroupData) => item.id, []);
@@ -51,16 +51,19 @@ export const GroupsScreen: React.FC = () => {
                     Grupos
                 </Label>
                 <Label variant="caption" style={styles.headerSubtitle}>
-                    As mensagens dos grupos também são protegidas de ponta a ponta
+                    As mensagens dos grupos também são protegidas de ponta a
+                    ponta
                 </Label>
             </View>
 
             <View style={styles.securityBadge}>
                 <Label variant="caption" style={styles.securityText}>
-                    🔒 Criptografia com rotação de chaves por participante
+                    🔒 Chaves de mensagem compartilhadas com os participantes
+                    ativos
                 </Label>
             </View>
 
+            <RemoteState {...remote} retry={remote.refresh} />
             {/* Lista de Grupos Virtualizada */}
             <FlatList
                 data={groups}
@@ -68,15 +71,23 @@ export const GroupsScreen: React.FC = () => {
                 keyExtractor={keyExtractor}
                 contentContainerStyle={styles.listContent}
                 {...listVirtualizationConfig}
+                refreshing={remote.loading}
+                onRefresh={remote.refresh}
                 ListEmptyComponent={
-                    <View style={styles.emptyContainer}>
-                        <Label variant="body" style={styles.emptyTitle}>
-                            Você não participa de nenhum grupo
-                        </Label>
-                        <Label variant="caption" style={styles.emptySubtitle}>
-                            Crie um novo grupo para trocar mensagens e arquivos criptografados.
-                        </Label>
-                    </View>
+                    remote.loading || remote.error ? undefined : (
+                        <View style={styles.emptyContainer}>
+                            <Label variant="body" style={styles.emptyTitle}>
+                                Você não participa de nenhum grupo
+                            </Label>
+                            <Label
+                                variant="caption"
+                                style={styles.emptySubtitle}
+                            >
+                                Crie um novo grupo para trocar mensagens e
+                                arquivos criptografados.
+                            </Label>
+                        </View>
+                    )
                 }
             />
 

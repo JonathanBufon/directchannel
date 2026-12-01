@@ -1,5 +1,11 @@
 // mobile/src/screens/admin/AdminDashboardScreen.tsx
-import React from 'react';
+import { api } from '../../services/api';
+import { logout } from '../../services/auth';
+import { errorMessage } from '../../services/http';
+import { useRemote } from '../../hooks/useRemote';
+import { RemoteState } from '../../components/molecules/RemoteState';
+import { Button } from '../../components/atoms/Button';
+import React, { useCallback, useState } from 'react';
 import { View, StyleSheet, Pressable, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { RootNavigationProp } from '../../types/navigation';
@@ -10,15 +16,35 @@ import { colors, spacing, radii, dimensions } from '../../theme';
 export const AdminDashboardScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
 
+    const remote = useRemote(useCallback(() => api.dashboard(), []));
+    const [busy, setBusy] = useState(false);
+
     const handleAdminLogout = () => {
-        Alert.alert('Encerrar Sessão', 'Deseja sair do painel administrativo?', [
-            { text: 'Cancelar', style: 'cancel' },
-            {
-                text: 'Sair',
-                style: 'destructive',
-                onPress: () => navigation.replace('Login'),
-            },
-        ]);
+        Alert.alert(
+            'Encerrar Sessão',
+            'Deseja sair do painel administrativo?',
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Sair',
+                    style: 'destructive',
+                    onPress: async () => {
+                        setBusy(true);
+                        try {
+                            await logout();
+                            navigation.reset({
+                                index: 0,
+                                routes: [{ name: 'Login' }],
+                            });
+                        } catch (error) {
+                            Alert.alert('Erro', errorMessage(error));
+                        } finally {
+                            setBusy(false);
+                        }
+                    },
+                },
+            ],
+        );
     };
 
     return (
@@ -33,6 +59,7 @@ export const AdminDashboardScreen: React.FC = () => {
                 </Label>
             </View>
 
+            <RemoteState {...remote} retry={remote.refresh} />
             {/* Cartões de Indicadores Operacionais (RF21) */}
             <View style={styles.metricsContainer}>
                 {/* KPI 1: Usuários Ativos */}
@@ -41,7 +68,7 @@ export const AdminDashboardScreen: React.FC = () => {
                         Usuários ativos
                     </Label>
                     <Label variant="title" style={styles.metricNumber}>
-                        231
+                        {remote.data?.active_users ?? '—'}
                     </Label>
                 </View>
 
@@ -51,11 +78,16 @@ export const AdminDashboardScreen: React.FC = () => {
                         Denúncias pendentes
                     </Label>
                     <Label variant="title" style={styles.metricPendingNumber}>
-                        3
+                        {remote.data?.received_reports ?? '—'}
                     </Label>
                 </View>
             </View>
 
+            <Button
+                title="Abrir aplicativo"
+                variant="secondary"
+                onPress={() => navigation.navigate('Main')}
+            />
             {/* Menu de Ações Administrativas */}
             <View style={styles.menuCard}>
                 {/* 1. Gerenciar Usuários (A02) */}
@@ -98,7 +130,11 @@ export const AdminDashboardScreen: React.FC = () => {
                 </Pressable>
 
                 {/* 4. Sair */}
-                <Pressable style={[styles.menuRow, styles.lastRow]} onPress={handleAdminLogout}>
+                <Pressable
+                    style={[styles.menuRow, styles.lastRow]}
+                    disabled={busy}
+                    onPress={handleAdminLogout}
+                >
                     <Label variant="body" style={styles.logoutText}>
                         Sair
                     </Label>

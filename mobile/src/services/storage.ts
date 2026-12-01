@@ -14,6 +14,7 @@ export interface UserProfile {
     username: string;
     email: string;
     avatarUri?: string | null;
+    isAdmin?: boolean;
 }
 
 // Salva o token de autenticação
@@ -60,12 +61,20 @@ export async function removeUserProfile(): Promise<void> {
 // Salva preferências gerais do aplicativo (ex.: notificações ativas).
 export async function savePreference<T>(key: string, value: T): Promise<void> {
     const jsonValue = JSON.stringify(value);
-    await AsyncStorage.setItem(`${STORAGE_KEYS.PREFERENCES_PREFIX}${key}`, jsonValue);
+    await AsyncStorage.setItem(
+        `${STORAGE_KEYS.PREFERENCES_PREFIX}${key}`,
+        jsonValue,
+    );
 }
 
 // Recupera preferência com suporte a valor padrão.
-export async function getPreference<T>(key: string, defaultValue: T): Promise<T> {
-    const jsonValue = await AsyncStorage.getItem(`${STORAGE_KEYS.PREFERENCES_PREFIX}${key}`);
+export async function getPreference<T>(
+    key: string,
+    defaultValue: T,
+): Promise<T> {
+    const jsonValue = await AsyncStorage.getItem(
+        `${STORAGE_KEYS.PREFERENCES_PREFIX}${key}`,
+    );
     if (jsonValue === null) {
         return defaultValue;
     }
@@ -76,14 +85,10 @@ export async function getPreference<T>(key: string, defaultValue: T): Promise<T>
     }
 }
 
-
 /**
  * Limpa o cofre e os dados de sessão do usuário simultaneamente.
  * Mantém apenas as preferências gerais do aparelho.
  */
 export async function clearUserSession(): Promise<void> {
-    await Promise.all([
-        removeAuthToken(),
-        removeUserProfile(),
-    ]);
+    await Promise.all([removeAuthToken(), removeUserProfile()]);
 }

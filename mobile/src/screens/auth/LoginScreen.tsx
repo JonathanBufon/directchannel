@@ -1,61 +1,73 @@
 // mobile/src/screens/LoginScreen.tsx
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Alert, Pressable } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useState, useCallback } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { RootNavigationProp } from '../../types/navigation';
 import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
 import { LoginForm, LoginFormData } from '../../components/organisms/LoginForm';
 import { Label } from '../../components/atoms/Label';
 import { colors, spacing, radii } from '../../theme';
-import { saveAuthToken, saveUserProfile, getAuthToken } from '../../services/storage';
+import { getAuthToken } from '../../services/storage';
+import { initializeIdentity } from '../../services/crypto';
+import { api } from '../../services/api';
+import { cacheUser, persistSession, deviceName } from '../../services/auth';
+import { ApiError, errorMessage } from '../../services/http';
 
 export const LoginScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
     const [apiError, setApiError] = useState<string | null>(null);
 
-    // Splash relê sessão persistida
-    useEffect(() => {
-        async function checkExistingSession() {
-            const existingToken = await getAuthToken();
-            if (existingToken) {
-                navigation.replace('Main');
-            }
-        }
-        checkExistingSession();
-    }, [navigation]);
+    useFocusEffect(
+        useCallback(() => {
+            let active = true;
+            (async () => {
+                try {
+                    if (!(await getAuthToken())) return;
+                    const user = await api.me();
+                    await cacheUser(user);
+                    await initializeIdentity();
+                    if (active)
+                        navigation.reset({
+                            index: 0,
+                            routes: [
+                                {
+                                    name: user.is_admin
+                                        ? 'AdminDashboard'
+                                        : 'Main',
+                                },
+                            ],
+                        });
+                } catch (error) {
+                    if (
+                        active &&
+                        (!(error instanceof ApiError) || error.status !== 401)
+                    )
+                        setApiError(errorMessage(error));
+                } finally {
+                    if (active) setIsLoading(false);
+                }
+            })();
+            return () => {
+                active = false;
+            };
+        }, [navigation]),
+    );
 
     const handleLoginSubmit = async (credentials: LoginFormData) => {
         setIsLoading(true);
         setApiError(null);
 
         try {
-            // Simulação da resposta da API com Token JWT e Perfil
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-
-            if (credentials.email.toLowerCase().includes('admin')) {
-                navigation.replace('AdminDashboard');
-                return;
-            }
-
-            const mockJwtToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.directchannel_secure_payload';
-
-            // 1. Salva Token no Cofre (SecureStore)
-            await saveAuthToken(mockJwtToken);
-
-            // 2. Salva Dados Públicos no AsyncStorage
-            await saveUserProfile({
-                id: 'usr_1',
-                name: credentials.email.split('@')[0],
-                username: `@${credentials.email.split('@')[0]}`,
-                email: credentials.email,
-                avatarUri: null,
+            const user = await persistSession(
+                await api.login({ ...credentials, device_name: deviceName }),
+            );
+            navigation.reset({
+                index: 0,
+                routes: [{ name: user.is_admin ? 'AdminDashboard' : 'Main' }],
             });
-
-            // 3. Navega com replace (remove o login da pilha)
-            navigation.replace('Main');
         } catch (error) {
-            setApiError('Não foi possível conectar ao servidor. Tente novamente.');
+            setApiError(errorMessage(error));
         } finally {
             setIsLoading(false);
         }
@@ -86,16 +98,6 @@ export const LoginScreen: React.FC = () => {
                 onForgotPassword={() => navigation.navigate('RecoverAccess')}
                 onCreateAccount={() => navigation.navigate('Register')}
             />
-
-            {/* Atalho de Demonstração Acadêmica (Wireframe T01 / Pág. 19) */}
-            <Pressable
-                onPress={() => navigation.replace('AdminDashboard')}
-                style={{ marginTop: 24, alignItems: 'center' }}
-            >
-                <Label variant="caption" style={{ color: colors.primary, fontWeight: '600' }}>
-                    Atalho: Painel Administrativo (A01) ›
-                </Label>
-            </Pressable>
         </CenteredTemplate>
     );
 };

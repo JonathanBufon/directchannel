@@ -1,8 +1,13 @@
 // mobile/src/screens/reports/ReportUserScreen.tsx
+import { api } from '../../services/api';
+import { errorMessage } from '../../services/http';
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, TextInput, Alert } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { RootNavigationProp, ReportUserRouteProp } from '../../types/navigation';
+import {
+    RootNavigationProp,
+    ReportUserRouteProp,
+} from '../../types/navigation';
 import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { Label } from '../../components/atoms/Label';
 import { Button } from '../../components/atoms/Button';
@@ -26,22 +31,24 @@ export const ReportUserScreen: React.FC = () => {
 
     const handleSubmitReport = async () => {
         if (!selectedReason.trim()) {
-            Alert.alert('Motivo Obrigatório', 'Selecione ou informe o motivo da denúncia.');
+            Alert.alert(
+                'Motivo Obrigatório',
+                'Selecione ou informe o motivo da denúncia.',
+            );
             return;
         }
 
         setIsLoading(true);
         try {
-            // Simulação do envio do relato operacional (sem anexos de conversa)
-            await new Promise((resolve) => setTimeout(resolve, 1000));
+            await api.report(Number(userId), selectedReason, description);
 
             // Substitui a rota atual pela tela de confirmação T23
             navigation.replace('ReportSent', {
                 userId,
                 contactName: username,
             });
-        } catch {
-            Alert.alert('Erro', 'Não foi possível registrar a denúncia. Tente novamente.');
+        } catch (error) {
+            Alert.alert('Erro', errorMessage(error));
         } finally {
             setIsLoading(false);
         }
@@ -51,7 +58,10 @@ export const ReportUserScreen: React.FC = () => {
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
             <View style={styles.header}>
-                <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
+                <Pressable
+                    onPress={() => navigation.goBack()}
+                    style={styles.backButton}
+                >
                     <Label variant="title" style={styles.backIcon}>
                         ‹
                     </Label>
@@ -64,7 +74,10 @@ export const ReportUserScreen: React.FC = () => {
             {/* Identificação do Usuário Denunciado */}
             <View style={styles.userBadge}>
                 <Label variant="body" style={styles.userLabel}>
-                    Usuário: <Label variant="body" style={styles.userHighlight}>{username}</Label>
+                    Usuário:{' '}
+                    <Label variant="body" style={styles.userHighlight}>
+                        {username}
+                    </Label>
                 </Label>
             </View>
 
@@ -82,16 +95,22 @@ export const ReportUserScreen: React.FC = () => {
                             onPress={() => setSelectedReason(reason)}
                             style={[
                                 styles.reasonCard,
-                                isSelected ? styles.reasonCardSelected : undefined,
+                                isSelected
+                                    ? styles.reasonCardSelected
+                                    : undefined,
                             ]}
                         >
                             <View
                                 style={[
                                     styles.radio,
-                                    isSelected ? styles.radioSelected : undefined,
+                                    isSelected
+                                        ? styles.radioSelected
+                                        : undefined,
                                 ]}
                             >
-                                {isSelected ? <View style={styles.radioInner} /> : null}
+                                {isSelected ? (
+                                    <View style={styles.radioInner} />
+                                ) : null}
                             </View>
                             <Label variant="body" style={styles.reasonText}>
                                 {reason}
@@ -112,6 +131,7 @@ export const ReportUserScreen: React.FC = () => {
                     value={description}
                     onChangeText={setDescription}
                     multiline
+                    maxLength={2000}
                     numberOfLines={4}
                     style={styles.textArea}
                 />
@@ -120,7 +140,9 @@ export const ReportUserScreen: React.FC = () => {
             {/* Aviso de Privacidade Estrito do DirectChannel */}
             <View style={styles.privacyNotice}>
                 <Label variant="caption" style={styles.privacyText}>
-                    🔒 Não inclua mensagens privadas ou arquivos na descrição. O operador da plataforma não possui chaves de leitura do seu histórico.
+                    🔒 Não inclua mensagens privadas ou arquivos na descrição. O
+                    operador da plataforma não possui chaves de leitura do seu
+                    histórico.
                 </Label>
             </View>
 
@@ -134,7 +156,10 @@ export const ReportUserScreen: React.FC = () => {
             />
 
             {/* Cancelar */}
-            <Pressable onPress={() => navigation.goBack()} style={styles.cancelLink}>
+            <Pressable
+                onPress={() => navigation.goBack()}
+                style={styles.cancelLink}
+            >
                 <Label variant="body" style={styles.cancelText}>
                     Cancelar ›
                 </Label>

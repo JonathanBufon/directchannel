@@ -1,12 +1,13 @@
 // mobile/src/screens/profile/PrivacyScreen.tsx
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Pressable, Switch } from 'react-native';
+import { View, StyleSheet, Pressable, Switch, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { RootNavigationProp } from '../../types/navigation';
 import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { Label } from '../../components/atoms/Label';
 import { colors, spacing, radii, dimensions } from '../../theme';
-import { savePreference, getPreference } from '../../services/storage';
+import { api } from '../../services/api';
+import { errorMessage } from '../../services/http';
 
 export const PrivacyScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -15,34 +16,49 @@ export const PrivacyScreen: React.FC = () => {
     const [notificationPreview, setNotificationPreview] = useState(false);
     const [readReceipts, setReadReceipts] = useState(false);
 
-    // Carrega preferências persistidas no AsyncStorage
+    const [busy, setBusy] = useState(true);
     useEffect(() => {
-        async function loadPreferences() {
-            const preview = await getPreference<boolean>('notification_preview', false);
-            const receipts = await getPreference<boolean>('read_receipts', false);
-            setNotificationPreview(preview);
-            setReadReceipts(receipts);
+        api.privacy()
+            .then((p) => {
+                setNotificationPreview(p.notification_preview_enabled);
+                setReadReceipts(p.read_receipts_enabled);
+                setBusy(false);
+            })
+            .catch((error) =>
+                Alert.alert('Erro', errorMessage(error), [
+                    { text: 'Voltar', onPress: () => navigation.goBack() },
+                ]),
+            );
+    }, [navigation]);
+    const update = async (
+        field: 'notification_preview_enabled' | 'read_receipts_enabled',
+        value: boolean,
+    ) => {
+        if (busy) return;
+        setBusy(true);
+        try {
+            const p = await api.updatePrivacy({ [field]: value });
+            setNotificationPreview(p.notification_preview_enabled);
+            setReadReceipts(p.read_receipts_enabled);
+        } catch (error) {
+            Alert.alert('Erro', errorMessage(error));
+        } finally {
+            setBusy(false);
         }
-        loadPreferences();
-    }, []);
-
-    // Alterna e persiste a prévia nas notificações
-    const handleTogglePreview = async (value: boolean) => {
-        setNotificationPreview(value);
-        await savePreference('notification_preview', value);
     };
-
-    // Alterna e persiste as confirmações de leitura
-    const handleToggleReceipts = async (value: boolean) => {
-        setReadReceipts(value);
-        await savePreference('read_receipts', value);
-    };
+    const handleTogglePreview = (value: boolean) =>
+        update('notification_preview_enabled', value);
+    const handleToggleReceipts = (value: boolean) =>
+        update('read_receipts_enabled', value);
 
     return (
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
             <View style={styles.header}>
-                <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
+                <Pressable
+                    onPress={() => navigation.goBack()}
+                    style={styles.backButton}
+                >
                     <Label variant="title" style={styles.backIcon}>
                         ‹
                     </Label>
@@ -72,9 +88,13 @@ export const PrivacyScreen: React.FC = () => {
                         </Label>
                     </View>
                     <Switch
+                        disabled={busy}
                         value={notificationPreview}
                         onValueChange={handleTogglePreview}
-                        trackColor={{ false: colors.border, true: colors.primary }}
+                        trackColor={{
+                            false: colors.border,
+                            true: colors.primary,
+                        }}
                         thumbColor={colors.surface}
                     />
                 </View>
@@ -90,9 +110,13 @@ export const PrivacyScreen: React.FC = () => {
                         </Label>
                     </View>
                     <Switch
+                        disabled={busy}
                         value={readReceipts}
                         onValueChange={handleToggleReceipts}
-                        trackColor={{ false: colors.border, true: colors.primary }}
+                        trackColor={{
+                            false: colors.border,
+                            true: colors.primary,
+                        }}
                         thumbColor={colors.surface}
                     />
                 </View>
@@ -119,7 +143,8 @@ export const PrivacyScreen: React.FC = () => {
             {/* Aviso Criptográfico (Wireframe T18) */}
             <View style={styles.warningBox}>
                 <Label variant="caption" style={styles.warningText}>
-                    Redefinir a senha não recupera o histórico sem as chaves originais salvas no dispositivo.
+                    Redefinir a senha não recupera o histórico sem as chaves
+                    originais salvas no dispositivo.
                 </Label>
             </View>
         </ScreenTemplate>

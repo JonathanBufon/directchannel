@@ -1,4 +1,6 @@
 // mobile/src/screens/RecoverAccessScreen.tsx
+import { api } from '../../services/api';
+import { errorMessage } from '../../services/http';
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -18,8 +20,7 @@ export const RecoverAccessScreen: React.FC = () => {
         setApiError(null);
 
         try {
-            // Simulação da chamada da API
-            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await api.forgot(email);
 
             // Requisito RF27: Fluxo não revela cadastro do e-mail.
             Alert.alert(
@@ -28,13 +29,17 @@ export const RecoverAccessScreen: React.FC = () => {
                 [
                     {
                         text: 'Inserir código agora',
-                        onPress: () => navigation.navigate('ResetPassword', { email }),
+                        onPress: () =>
+                            navigation.navigate('ResetPassword', { email }),
                     },
-                    { text: 'Voltar ao login', onPress: () => navigation.goBack() },
-                ]
+                    {
+                        text: 'Voltar ao login',
+                        onPress: () => navigation.goBack(),
+                    },
+                ],
             );
         } catch (error) {
-            setApiError('Ocorreu um erro ao processar seu pedido. Tente novamente.');
+            setApiError(errorMessage(error));
         } finally {
             setIsLoading(false);
         }
@@ -42,7 +47,10 @@ export const RecoverAccessScreen: React.FC = () => {
 
     const renderHeader = () => (
         <View style={styles.header}>
-            <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
+            <Pressable
+                onPress={() => navigation.goBack()}
+                style={styles.backButton}
+            >
                 <Label variant="title" style={styles.backIcon}>
                     ‹
                 </Label>

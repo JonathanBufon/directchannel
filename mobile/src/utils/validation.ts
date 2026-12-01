@@ -1,4 +1,3 @@
-
 // Expressão regular de e-mail compatível com a especificação das aulas
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -6,7 +5,7 @@ export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const LIMITS = {
     nameMin: 2,
     nameMax: 80,
-    passwordMin: 6,
+    passwordMin: 8,
 } as const;
 
 interface PasswordValidationOptions {
@@ -38,7 +37,7 @@ export function validateEmail(value: string | undefined | null): string | null {
  */
 export function validatePassword(
     value: string | undefined | null,
-    { requireMinLength = false }: PasswordValidationOptions = {}
+    { requireMinLength = false }: PasswordValidationOptions = {},
 ): string | null {
     const password = String(value ?? '');
 
@@ -73,7 +72,10 @@ export function validateName(value: string | undefined | null): string | null {
 /**
  * Confirma se dois campos de senha coincidem.
  */
-export function validatePasswordConfirmation(password: string, confirmation: string): string | null {
+export function validatePasswordConfirmation(
+    password: string,
+    confirmation: string,
+): string | null {
     if (!confirmation) {
         return 'Confirme a senha.';
     }
@@ -89,29 +91,29 @@ export function validatePasswordConfirmation(password: string, confirmation: str
  * Percorre o mapa de erros de um formulário e retorna o primeiro erro encontrado.
  * Retorna null se nenhum campo tiver erro.
  */
-export function getFirstError(errorMap: Record<string, string | null>): string | null {
+export function getFirstError(
+    errorMap: Record<string, string | null>,
+): string | null {
     const errors = Object.values(errorMap);
     return errors.find((error): error is string => Boolean(error)) ?? null;
 }
 
 /**
  * Valida o identificador único (username).
- * Exige que inicie com '@' e não contenha espaços.
+ * Aceita @ para apresentação e valida o contrato da API.
  */
-export function validateUsername(value: string | undefined | null): string | null {
+export function validateUsername(
+    value: string | undefined | null,
+): string | null {
     const username = String(value ?? '').trim();
 
     if (!username) {
         return 'Informe o identificador.';
     }
 
-    if (!username.startsWith('@')) {
-        return 'O identificador deve começar com @.';
+    const identifier = username.replace(/^@/, '');
+    if (!/^[A-Za-z0-9_.]{3,30}$/.test(identifier)) {
+        return 'Use de 3 a 30 letras, números, ponto ou sublinhado, com @ opcional.';
     }
-
-    if (/\s/.test(username)) {
-        return 'O identificador não pode conter espaços.';
-    }
-
     return null;
 }

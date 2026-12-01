@@ -1,8 +1,13 @@
 // mobile/src/screens/conversations/BlockContactScreen.tsx
+import { api } from '../../services/api';
+import { errorMessage } from '../../services/http';
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, Alert } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { RootNavigationProp, BlockContactRouteProp } from '../../types/navigation';
+import {
+    RootNavigationProp,
+    BlockContactRouteProp,
+} from '../../types/navigation';
 import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { Label } from '../../components/atoms/Label';
 import { Button } from '../../components/atoms/Button';
@@ -11,14 +16,14 @@ import { colors, spacing, radii } from '../../theme';
 export const BlockContactScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
     const route = useRoute<BlockContactRouteProp>();
-    const { name } = route.params;
+    const { name, userId } = route.params;
 
     const [isLoading, setIsLoading] = useState(false);
 
     const handleConfirmBlock = async () => {
         setIsLoading(true);
         try {
-            await new Promise((resolve) => setTimeout(resolve, 800));
+            await api.block(Number(userId));
 
             Alert.alert(
                 'Contato Bloqueado',
@@ -28,13 +33,19 @@ export const BlockContactScreen: React.FC = () => {
                         text: 'OK',
                         onPress: () => {
                             // Navega diretamente para a lista de bloqueados substituindo a tela de confirmação
-                            navigation.replace('BlockedContacts');
+                            navigation.reset({
+                                index: 1,
+                                routes: [
+                                    { name: 'Main' },
+                                    { name: 'BlockedContacts' },
+                                ],
+                            });
                         },
                     },
-                ]
+                ],
             );
-        } catch {
-            Alert.alert('Erro', 'Não foi possível bloquear o contato.');
+        } catch (error) {
+            Alert.alert('Erro', errorMessage(error));
         } finally {
             setIsLoading(false);
         }
@@ -44,7 +55,10 @@ export const BlockContactScreen: React.FC = () => {
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
             <View style={styles.header}>
-                <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
+                <Pressable
+                    onPress={() => navigation.goBack()}
+                    style={styles.backButton}
+                >
                     <Label variant="title" style={styles.backIcon}>
                         ‹
                     </Label>
@@ -66,12 +80,14 @@ export const BlockContactScreen: React.FC = () => {
                     Bloquear {name}?
                 </Label>
                 <Label variant="body" style={styles.subtitle}>
-                    Você deixará de receber novas mensagens diretas deste contato.
+                    Você deixará de receber novas mensagens diretas deste
+                    contato.
                 </Label>
 
                 <View style={styles.ruleNotice}>
                     <Label variant="caption" style={styles.ruleText}>
-                        O bloqueio não apaga cópias já recebidas no seu dispositivo nem remove membros de grupos em comum.
+                        O bloqueio não apaga cópias já recebidas no seu
+                        dispositivo nem remove membros de grupos em comum.
                     </Label>
                 </View>
 
@@ -85,7 +101,10 @@ export const BlockContactScreen: React.FC = () => {
                 />
 
                 {/* Cancelar */}
-                <Pressable onPress={() => navigation.goBack()} style={styles.cancelLink}>
+                <Pressable
+                    onPress={() => navigation.goBack()}
+                    style={styles.cancelLink}
+                >
                     <Label variant="body" style={styles.cancelText}>
                         Cancelar ›
                     </Label>
