@@ -120,6 +120,13 @@ export function createApiClient(config: ClientConfig) {
                 );
             return payload as T;
         } catch (error) {
+            console.error('Erro original da API:', error);
+            console.log({
+                path,
+                timeoutMs: options.timeoutMs ?? config.timeoutMs ?? 20000,
+                aborted: controller.signal.aborted,
+                canceledByCaller: options.signal?.aborted ?? false,
+            });
             if (error instanceof ApiError) throw error;
             if (controller.signal.aborted)
                 throw new ApiError(
