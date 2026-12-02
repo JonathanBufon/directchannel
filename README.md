@@ -122,12 +122,15 @@ Passo a passo manual em [docs/SETUP.md](docs/SETUP.md).
 | Comando | Ação |
 |---|---|
 | `make dev` | Prepara (se preciso), sobe API + banco e roda migrations |
-| `make mobile` | Inicia o Expo |
+| `make mobile` | Corrige a URL da API da VPS no `.env` e inicia o Expo por túnel |
+| `make mobile-lan` | Inicia o Expo pela rede local, usando `mobile/.env` |
 | `make logs` / `make ps` | Logs e estado dos containers |
 | `make test` | Testes do backend |
 | `make artisan c="route:list"` | Qualquer comando artisan |
 | `make down` | Para os containers |
 | `make help` | Lista todos os comandos |
+
+Deploy manual da API, PostgreSQL e serviços de desenvolvimento na VPS: [infra/vps/README.md](infra/vps/README.md).
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 

@@ -5,6 +5,16 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "plugins": ["expo-status-bar", "expo-secure-store", "expo-sharing"]
+    "plugins": [
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-sharing"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "824f864d-6632-447f-9280-b8492a608778"
+      }
+    },
+    "owner": "jonathanbufons-team"
   }
 }

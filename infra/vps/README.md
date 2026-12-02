@@ -1,0 +1,101 @@
+# Ambiente de desenvolvimento na VPS
+
+API em `https://api-directchannel.jonathanbufon.tech/api`, PostgreSQL 17 dedicado,
+storage persistente, scheduler para `uploads:prune` e Mailpit para testar recuperação
+de senha. Apache serve somente `backend/public`; a imagem inclui o código e as
+dependências PHP sem pacotes de desenvolvimento. Debug fica desativado.
+
+O DNS deve apontar para a VPS. O Traefik existente fornece HTTPS com o resolver
+`letsencrypt`, pela rede Docker `proxy`. Nenhuma porta do banco é publicada.
+
+## Deploy manual
+
+Requisitos no notebook: Docker, SSH já configurado e o checkout `../infra-vps`.
+Na VPS: Docker Compose, Python 3, Traefik e a rede `proxy` existentes.
+
+```bash
+bash infra/vps/deploy.sh deploy-infra-vps
+# Ou informe o usuário/host diretamente:
+bash infra/vps/deploy.sh deploy@HOST_DA_VPS
+# Se o SSH usar outra porta:
+bash infra/vps/deploy.sh deploy@HOST_DA_VPS 2222
+```
+
+O script builda uma imagem com tag de data/commit, transfere com `docker save/load`,
+copia apenas a configuração deste app e executa o deploy específico. Não faz
+push, não usa Actions e não altera os serviços dos outros projetos. O compose fica
+em `apps/manual/` para não entrar no loop `apps/*.yml` do workflow da infra.
+
+O arquivo `env/directchannel.env` é gerado na primeira execução com senha de banco
+e `APP_KEY` aleatórias. Atualizações preservam essas chaves, os dados e os arquivos.
+Não rode o seeder padrão: ele cria contas com credenciais de fixtures de teste.
+Crie sua conta pela tela de cadastro do app.
+
+## Mobile
+
+Em `mobile/.env`:
+
+```dotenv
+EXPO_PUBLIC_API_URL=https://api-directchannel.jonathanbufon.tech/api
+```
+
+Execute `make mobile`. O comando verifica e corrige o endpoint no `.env` para a
+API da VPS e abre somente o túnel do Expo. O backend local e seu banco não precisam
+estar rodando. Para trabalhar com a API local, configure uma URL HTTP local no
+`.env`, rode `make dev` e use `make mobile-lan`. O comando padrão `make mobile`
+sempre restaura a URL da VPS.
+
+## Testar e-mails
+
+As mensagens são capturadas pelo Mailpit e não são enviadas a destinatários reais.
+A interface da caixa de testes escuta apenas no loopback da VPS:
+
+```bash
+ssh -L 8026:127.0.0.1:8026 deploy@HOST_DA_VPS
+# Com o alias já configurado no notebook:
+ssh -N -L 8026:127.0.0.1:8026 deploy-infra-vps
+```
+
+Abra `http://localhost:8026` no notebook para consultar o código de recuperação.
+
+## Contrato da imagem
+
+- Build: `docker build -f infra/vps/Dockerfile -t directchannel-api:TAG .`
+- Porta: 80; healthcheck: `GET /up`.
+- Secrets: `APP_KEY`, `DB_PASSWORD`, fornecidos pelo ambiente na VPS.
+- Persistência: `/var/www/html/storage`; PostgreSQL em volume separado.
+- Deploy: `php artisan migrate --force`, depois verificação das migrations.
+- Fila: síncrona; e-mails SMTP vão ao Mailpit. Não precisa de Redis nem worker.
+- Scheduler: `php artisan schedule:work` no mesmo código da API.
+
+## Validação e rollback
+
+Na VPS, a partir de `/opt/apps/infra-vps`:
+
+```bash
+docker compose --env-file env/directchannel.env -f apps/manual/directchannel.yml config --quiet
+docker compose --env-file env/directchannel.env -f apps/manual/directchannel.yml ps
+curl -fsS https://api-directchannel.jonathanbufon.tech/up
+curl -i -H 'Accept: application/json' https://api-directchannel.jonathanbufon.tech/api/me
+# /up deve responder 200 e /api/me, sem autenticação, 401 com JSON.
+```
+
+Risco médio: adiciona quatro containers e volumes isolados, e executa migrations
+no banco exclusivo do DirectChannel. Nenhum banco existente deve ser reiniciado.
+O script gera um dump pré-migration em `backups/directchannel/` quando o banco já
+está rodando. Antes de atualizações com dados, guarde também cópia do storage.
+
+Para retornar a imagem anterior compatível com o schema atual:
+
+```bash
+bash scripts/deploy-directchannel.sh TAG_ANTERIOR
+```
+
+Para desativar somente a API e o scheduler mantendo banco, e-mails e volumes:
+
+```bash
+docker compose --env-file env/directchannel.env -f apps/manual/directchannel.yml stop directchannel directchannel-scheduler
+```
+
+Rollback de imagem não desfaz migrations. Nunca use `down -v`, `migrate:fresh` ou
+troque `APP_KEY`/senha do banco para atualizar este ambiente.

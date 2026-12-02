@@ -6,20 +6,30 @@ App React Native + Expo, com TypeScript e componentes organizados em Atomic Desi
 
 Use Node.js 22.13 ou superior compatível com o Expo SDK 58, Docker Compose e Expo Go no celular ou emulador.
 
-Na raiz do repositório:
+Para usar a API da VPS, configure `mobile/.env`:
+
+```dotenv
+EXPO_PUBLIC_API_URL=https://api-directchannel.jonathanbufon.tech/api
+```
+
+Na raiz do repositório, execute `make mobile`. Antes de iniciar o Expo, o comando confere `EXPO_PUBLIC_API_URL` em `mobile/.env` e corrige a variável para `https://api-directchannel.jonathanbufon.tech/api` se estiver ausente ou diferente. As demais variáveis são preservadas. Essa URL também prevalece sobre valores antigos exportados no terminal ou em `.env.local`. O comando inicia somente o túnel do Expo e não exige backend ou banco local. O deploy manual do ambiente remoto está documentado em [`infra/vps/README.md`](../infra/vps/README.md).
+
+Para trabalhar com o backend local, configure uma URL HTTP local no `.env` e execute:
 
 ```sh
 make dev
-make mobile
+make mobile-lan
 ```
 
-Configure `mobile/.env` com a URL acessível pelo aparelho:
+`make mobile-lan` usa o `.env` como configurado e abre o Expo na rede local. Se precisar de túneis também para o backend local, execute `cd mobile && DIRECTCHANNEL_API_PORT=8020 bash scripts/start.sh`, ajustando a porta da API. É necessário estar conectado à conta Expo (`cd mobile && npx expo login`). O script usa Node.js 22 instalado pelo nvm se o Node do terminal for antigo. Mantenha o terminal aberto e escaneie o QR gerado nessa execução. Ctrl+C encerra os túneis. A URL temporária da API local é passada ao Expo nessa execução, sem gravar túneis antigos no `.env`.
+
+Para usar a rede local ou um emulador, execute `make mobile-lan` e configure `mobile/.env` com a URL acessível pelo aparelho:
 
 ```dotenv
 EXPO_PUBLIC_API_URL=http://SEU_IP_LOCAL:8010/api
 ```
 
-Use a porta `API_PORT` de `infra/.env` (por exemplo, `8020`). No aparelho físico, use o IP do computador na mesma rede Wi-Fi; no emulador Android, normalmente `10.0.2.2`. Reinicie o Expo com `npx expo start --clear` após alterar o `.env`. A variável é incorporada ao bundle, portanto não deve conter segredos.
+Use a porta `API_PORT` de `infra/.env` (por exemplo, `8020`). No aparelho físico, use o IP do computador na mesma rede Wi-Fi; no emulador Android, normalmente `10.0.2.2`. Reinicie o Expo após alterar o `.env`. A variável é incorporada ao bundle, portanto não deve conter segredos. O adaptador do túnel da API usa componentes internos do CLI do Expo SDK 58 e deve ser revisado ao atualizar esse SDK.
 
 ## Integração
 

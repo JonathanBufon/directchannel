@@ -13,7 +13,7 @@ API_PORT := $(or $(shell grep -oP '^API_PORT=\K.*' infra/.env 2>/dev/null),8010)
 
 .DEFAULT_GOAL := help
 .PHONY: help dev setup env build deps key up down restart logs ps migrate fresh \
-        test tinker shell artisan composer db mobile mobile-deps clean
+        test tinker shell artisan composer db mobile mobile-lan mobile-env mobile-deps clean
 
 help: ## Lista os comandos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -25,17 +25,13 @@ dev: setup up migrate ## Prepara (se preciso), sobe API + banco e roda migration
 
 setup: env build deps key ## Primeira instalação: .env, imagem, dependências e APP_KEY
 
-env: ## Cria infra/.env, backend/.env e mobile/.env se não existirem
+env: mobile-env ## Cria infra/.env, backend/.env e mobile/.env se não existirem
 	@test -f infra/.env || { \
 		echo "DB_PASSWORD=$$(openssl rand -hex 16)" > infra/.env; \
 		echo "infra/.env criado com senha aleatória"; }
 	@test -f backend/.env || { cp backend/.env.example backend/.env; echo "backend/.env criado"; }
 	@# artisan serve lê o backend/.env, então a senha do banco precisa estar lá também
 	@sed -i "s|^DB_PASSWORD=.*|$$(grep '^DB_PASSWORD=' infra/.env)|" backend/.env
-	@test -f mobile/.env || { \
-		IP=$$(hostname -I | awk '{print $$1}'); \
-		sed "s/SEU_IP_LOCAL/$$IP/; s/:8010/:$(API_PORT)/" mobile/.env.example > mobile/.env; \
-		echo "mobile/.env criado apontando para $$IP"; }
 
 build: ## Constrói a imagem da API
 	$(COMPOSE) build api
@@ -89,8 +85,14 @@ db: ## Abre o psql no banco
 mobile-deps:
 	@test -d mobile/node_modules || (cd mobile && npm install)
 
-mobile: env mobile-deps ## Inicia o Expo (app mobile)
-	cd mobile && npx expo start
+mobile-env:
+	@test -f mobile/.env || { cp mobile/.env.example mobile/.env; echo "mobile/.env criado"; }
+
+mobile: mobile-env mobile-deps ## Confere a URL da API da VPS no .env e inicia o Expo por túnel
+	cd mobile && bash scripts/start.sh --remote-api
+
+mobile-lan: mobile-env mobile-deps ## Inicia o Expo pela rede local, usando mobile/.env
+	cd mobile && bash scripts/start.sh --lan
 
 clean: ## Remove containers E o volume do banco (apaga os dados!)
 	$(COMPOSE) down -v
