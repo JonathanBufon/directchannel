@@ -41,9 +41,14 @@ test('the encrypted upload is accepted by Expo Go multipart and cleans temporary
         get name() {
             return this.uri.split('/').pop()!;
         }
-        type = 'application/octet-stream';
+        type = 'application/macbinary';
         constructor(public uri: string) {}
         bytes = async () => saved.get(this.uri)!;
+        slice(start?: number, end?: number, contentType?: string) {
+            return new Blob([saved.get(this.uri)!.slice(start, end).buffer], {
+                type: contentType,
+            });
+        }
     }
     const fileSystem = {
         cacheDirectory: 'file:///cache/',
@@ -74,7 +79,15 @@ test('the encrypted upload is accepted by Expo Go multipart and cleans temporary
                 );
                 assert.match(
                     new TextDecoder().decode(encoded.body),
-                    /filename="encrypted-file.bin"/,
+                    /filename="encrypted.bin"/,
+                );
+                assert.match(
+                    new TextDecoder().decode(encoded.body),
+                    /content-type: application\/octet-stream/,
+                );
+                assert.doesNotMatch(
+                    new TextDecoder().decode(encoded.body),
+                    /application\/macbinary|image\/heic/,
                 );
                 submitted = new Uint8Array([...saved.values()][0]);
                 if (fail) throw new Error('Upload interrompido');
@@ -114,6 +127,25 @@ test('the encrypted upload is accepted by Expo Go multipart and cleans temporary
     assert.equal(result.name, 'foto.jpg');
     assert.equal(deleted, true);
     assert.equal(saved.size, 0);
+    for (const [name, mimeType] of [
+        ['foto.HEIC', 'image/heic'],
+        ['foto.heif', 'image/heif'],
+        ['foto.jpeg', 'image/jpeg'],
+        ['foto.jpg', 'image/jpeg'],
+        ['foto.png', 'image/png'],
+    ]) {
+        const photo = await module.exports.uploadEncryptedFile(
+            4,
+            { uri: 'file:///photo', name, mimeType },
+            scope as any,
+        );
+        assert.equal(photo.mimeType, mimeType);
+        assert.equal(photo.name, name);
+        assert.deepEqual(
+            envelope.decryptFile(submitted!, photo.key, photo.nonce),
+            original,
+        );
+    }
     fail = true;
     deleted = false;
     await assert.rejects(

@@ -37,7 +37,12 @@ export async function uploadEncryptedFile(
             { encoding: FileSystem.EncodingType.Base64 },
         );
         const body = new FormData();
-        body.append('file', new File(uri));
+        // The transport contains ciphertext; never infer its MIME type from .bin on iOS.
+        body.append(
+            'file',
+            new File(uri).slice(0, undefined, 'application/octet-stream'),
+            'encrypted.bin',
+        );
         await scope.assertCurrent();
         const upload = await scope.api.upload(conversationId, body);
         return {

@@ -54,6 +54,36 @@ final class UploadsTest extends TestCase
         $this->assertArrayNotHasKey('storage_key', $response->json('data'));
     }
 
+    public static function photoFormats(): array
+    {
+        return [
+            'heic' => ['foto.HEIC', 'image/heic'],
+            'heif' => ['foto.heif', 'image/heif'],
+            'heic sequence' => ['foto.heic', 'image/heic-sequence'],
+            'heif sequence' => ['foto.heif', 'image/heif-sequence'],
+            'jpeg' => ['foto.jpeg', 'image/jpeg'],
+            'jpg' => ['foto.jpg', 'image/jpeg'],
+            'jpg alias' => ['foto.jpg', 'image/jpg'],
+            'png' => ['foto.png', 'image/png'],
+        ];
+    }
+
+    #[DataProvider('photoFormats')]
+    public function test_upload_accepts_declared_photo_formats_without_changing_ciphertext(string $name, string $mime): void
+    {
+        $user = $this->signIn();
+        $conversation = $this->conversation($user);
+        $ciphertext = random_bytes(128);
+        $temporary = UploadedFile::fake()->createWithContent($name, $ciphertext);
+        $file = new UploadedFile($temporary->getPathname(), $name, $mime, null, true);
+
+        $response = $this->postJson('/api/conversations/'.$conversation->id.'/uploads', ['file' => $file]);
+
+        $response->assertCreated()->assertJsonPath('data.mime_type', $mime)->assertJsonPath('data.size_bytes', 128);
+        $upload = TemporaryUpload::findOrFail($response->json('data.id'));
+        $this->assertSame($ciphertext, Storage::disk('local')->get($upload->storage_key));
+    }
+
     public function test_upload_accepts_exact_byte_limit_and_rejects_one_byte_more(): void
     {
         $user = $this->signIn();

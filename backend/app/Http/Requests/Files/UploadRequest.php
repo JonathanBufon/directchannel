@@ -16,7 +16,8 @@ final class UploadRequest extends FormRequest
     // Ciphertext cannot be sniffed: this allowlist validates declared transport metadata only.
     public const ALLOWED_MIME_TYPES = [
         'application/octet-stream', 'application/pdf', 'application/zip',
-        'image/jpeg', 'image/png', 'image/webp', 'text/plain',
+        'image/jpeg', 'image/jpg', 'image/png', 'image/webp',
+        'image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence', 'text/plain',
         'audio/mpeg', 'audio/mp4', 'video/mp4',
     ];
 
