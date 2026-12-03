@@ -119,6 +119,11 @@
       "key": "resetCode",
       "value": "123456",
       "type": "string"
+    },
+    {
+      "key": "messageRevision",
+      "value": "1",
+      "type": "string"
     }
   ],
   "item": [
@@ -1285,7 +1290,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
-                  "pm.execution.setNextRequest(\"e7f088bf-766d-5563-81ca-c65d38c0f855\");"
+                  "pm.execution.setNextRequest(\"a18edae6-f097-408e-a65c-c610e50031fb\");"
                 ]
               }
             }
@@ -1313,6 +1318,45 @@
                 "exec": [
                   "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
                   "pm.execution.setNextRequest(\"324048db-6f2c-5a59-906b-1a8659e595b1\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "a18edae6-f097-408e-a65c-c610e50031fb",
+          "name": "Nome personalizado da conversa",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/conversations/{{conversationId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"alias\": \"Projeto pessoal\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.execution.setNextRequest(\"e7f088bf-766d-5563-81ca-c65d38c0f855\");"
                 ]
               }
             }
@@ -1416,7 +1460,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
-                  "pm.execution.setNextRequest(\"dd93dab3-667e-554a-aedc-eed9fd74c0f7\");"
+                  "pm.execution.setNextRequest(\"830b402c-3090-4070-b637-eafd9075d9ef\");"
                 ]
               }
             }
@@ -1498,7 +1542,7 @@
         },
         {
           "id": "ff038746-aea8-5a55-89d4-b6ff96020aab",
-          "name": "Editar mensagem (futuro)",
+          "name": "Editar mensagem",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1512,10 +1556,10 @@
               }
             ],
             "url": "{{baseUrl}}/messages/{{messageId}}",
-            "description": "Operação futura: retorna 501 para participante autorizado.",
+            "description": "Operação restrita ao autor. expected_revision impede sobrescrever alterações concorrentes. Metadados permanecem no envelope cifrado.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"encrypted_body\": \"aGVsbG8=\"\n}",
+              "raw": "{\"expected_revision\": {{messageRevision}}, \"encrypted_body\": \"aGVsbG8=\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1529,26 +1573,26 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status esperado: 501\", function () { pm.response.to.have.status(501); });",
-                  "pm.execution.setNextRequest(\"8283648e-43f8-5be9-b0f6-5e0bd1ef01fb\");"
+                  "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"messageRevision\", pm.response.json().data.revision);",
+                  "pm.execution.setNextRequest(\"b3d9ec0d-0e99-5fe7-9cfa-1560bacb123b\");"
                 ]
               }
             }
           ]
         },
         {
-          "id": "8283648e-43f8-5be9-b0f6-5e0bd1ef01fb",
-          "name": "Excluir mensagem (futuro)",
+          "id": "830b402c-3090-4070-b637-eafd9075d9ef",
+          "name": "Consultar mensagem",
           "request": {
-            "method": "DELETE",
+            "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/messages/{{messageId}}",
-            "description": "Operação futura: retorna 501 para participante autorizado."
+            "url": "{{baseUrl}}/messages/{{messageId}}"
           },
           "event": [
             {
@@ -1556,8 +1600,35 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status esperado: 501\", function () { pm.response.to.have.status(501); });",
-                  "pm.execution.setNextRequest(\"b3d9ec0d-0e99-5fe7-9cfa-1560bacb123b\");"
+                  "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"messageRevision\", pm.response.json().data.revision);",
+                  "pm.execution.setNextRequest(\"ab23b81f-4661-4902-bbbb-c6c48717cac9\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ab23b81f-4661-4902-bbbb-c6c48717cac9",
+          "name": "Consultar mensagem (HEAD)",
+          "request": {
+            "method": "HEAD",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/messages/{{messageId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.execution.setNextRequest(\"dd93dab3-667e-554a-aedc-eed9fd74c0f7\");"
                 ]
               }
             }
@@ -2184,7 +2255,7 @@
         },
         {
           "id": "778a4594-2330-5640-bfb5-c1833e175197",
-          "name": "Editar anexo (futuro)",
+          "name": "Editar anexo",
           "request": {
             "method": "PATCH",
             "header": [
@@ -2198,10 +2269,10 @@
               }
             ],
             "url": "{{baseUrl}}/attachments/{{attachmentId}}",
-            "description": "Operação futura: retorna 501 para o autor autorizado.",
+            "description": "Operação restrita ao autor. expected_revision impede sobrescrever alterações concorrentes. Metadados permanecem no envelope cifrado.",
             "body": {
               "mode": "raw",
-              "raw": "{}",
+              "raw": "{\"expected_revision\": {{messageRevision}}, \"encrypted_body\": \"aGVsbG8=\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2215,7 +2286,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status esperado: 501\", function () { pm.response.to.have.status(501); });",
+                  "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"messageRevision\", pm.response.json().data.revision);",
                   "pm.execution.setNextRequest(\"2e5245d4-f235-5a51-8b40-5902a9569dd5\");"
                 ]
               }
@@ -2224,17 +2296,30 @@
         },
         {
           "id": "2e5245d4-f235-5a51-8b40-5902a9569dd5",
-          "name": "Excluir anexo (futuro)",
+          "name": "Excluir anexo",
           "request": {
             "method": "DELETE",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": "{{baseUrl}}/attachments/{{attachmentId}}",
-            "description": "Operação futura: retorna 501 para o autor autorizado."
+            "description": "Operação restrita ao autor. expected_revision impede sobrescrever alterações concorrentes. Metadados permanecem no envelope cifrado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"expected_revision\": {{messageRevision}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {
@@ -2242,7 +2327,49 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status esperado: 501\", function () { pm.response.to.have.status(501); });",
+                  "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"messageRevision\", pm.response.json().data.revision);",
+                  "pm.execution.setNextRequest(\"8283648e-43f8-5be9-b0f6-5e0bd1ef01fb\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "8283648e-43f8-5be9-b0f6-5e0bd1ef01fb",
+          "name": "Excluir mensagem",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/messages/{{messageId}}",
+            "description": "Operação restrita ao autor. expected_revision impede sobrescrever alterações concorrentes. Metadados permanecem no envelope cifrado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"expected_revision\": {{messageRevision}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"messageRevision\", pm.response.json().data.revision);",
                   "pm.execution.setNextRequest(\"47f0477d-f949-5204-a272-f1a8d4c76e7b\");"
                 ]
               }

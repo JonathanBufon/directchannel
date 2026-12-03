@@ -1,42 +1,49 @@
-import React, { useCallback, useRef, useState } from 'react';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useCallback, useRef, useState } from 'react';
 import {
     ActivityIndicator,
+    Alert,
     AppState,
     FlatList,
     KeyboardAvoidingView,
     Platform,
+    Pressable,
     StyleSheet,
     View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { RootNavigationProp } from '../../types/navigation';
-import { ScreenTemplate } from '../templates/ScreenTemplate';
-import { Button } from '../atoms/Button';
-import { Input } from '../atoms/Input';
-import { Label } from '../atoms/Label';
-import { ErrorMessage } from '../molecules/ErrorMessage';
-import { MessageBubble, ChatMessage } from '../molecules/MessageBubble';
-import { ApiScope, sessionScope } from '../../services/api';
-import { createEndpoints } from '../../services/endpoints';
 import { createActivityGate } from '../../services/activity';
-import { catchUpMessages } from '../../services/history';
+import {
+    catchUpMessages,
+    mergeMessageHistory,
+    sameMessageContent,
+} from '../../services/history';
+import { messageRecipientIds } from '../../services/envelope';
+import { ApiScope, sessionScope } from '../../services/api';
 import {
     decryptMessage,
     encryptMessage,
     initializeIdentity,
     KeyChangedError,
 } from '../../services/crypto';
+import { createEndpoints } from '../../services/endpoints';
+import { formatBytes, uploadEncryptedFile } from '../../services/files';
 import { errorMessage } from '../../services/http';
 import { pickDocument } from '../../services/natives';
-import { formatBytes, uploadEncryptedFile } from '../../services/files';
-import type {
-    Conversation,
-    FileMetadata,
-    Message,
-    PublicUser,
-} from '../../types/api';
 import { colors, spacing } from '../../theme';
+import type { Conversation, FileMetadata, Message } from '../../types/api';
+import { RootNavigationProp } from '../../types/navigation';
+import { Avatar } from '../atoms/Avatar';
+import { Button } from '../atoms/Button';
+import { Icon } from '../atoms/Icon';
+import { IconButton } from '../atoms/IconButton';
+import { Input } from '../atoms/Input';
+import { Label } from '../atoms/Label';
+import { EmptyState } from '../molecules/EmptyState';
+import { ErrorMessage } from '../molecules/ErrorMessage';
+import { ChatMessage, MessageBubble } from '../molecules/MessageBubble';
+import { SecurityNotice } from '../molecules/SecurityNotice';
+import { ScreenTemplate } from '../templates/ScreenTemplate';
 
 type DisplayMessage = ChatMessage & {
     source: Message;
@@ -80,27 +87,35 @@ export function ConversationChat({
     const oldestId = useRef<number | undefined>(undefined);
     const newestPollId = useRef<number | undefined>(undefined);
     const [pollError, setPollError] = useState<string | null>(null);
+    const [editing, setEditing] = useState<DisplayMessage>();
+    const [editText, setEditText] = useState('');
+    const [mutating, setMutating] = useState(false);
 
     const display = useCallback(
         async (source: Message, scope: ApiScope): Promise<DisplayMessage> => {
             const cached = displayCache.current.get(source.id);
-            if (cached) return { ...cached, source };
+            if (cached && sameMessageContent(cached.source, source))
+                return { ...cached, source };
             const base = {
                 id: String(source.id),
                 isMine: source.sender.id === scope.userId,
-                time: new Date(source.accepted_at).toLocaleTimeString([], {
+                time: new Date(source.accepted_at).toLocaleTimeString('pt-BR', {
                     hour: '2-digit',
                     minute: '2-digit',
                 }),
                 authorName: source.sender.name,
                 source,
             };
+            if (source.deleted_at)
+                return { ...base, text: 'Mensagem excluída.' };
             try {
                 const content = await decryptMessage(source, scope),
-                    file = content.file;
+                    file = source.attachments.length ? content.file : undefined;
                 const result = {
                     ...base,
-                    text: content.text,
+                    text:
+                        content.text ||
+                        (!file && content.file ? 'Anexo removido.' : undefined),
                     file,
                     attachment: file
                         ? {
@@ -110,7 +125,11 @@ export function ConversationChat({
                           }
                         : undefined,
                 };
-                displayCache.current.set(source.id, result);
+                if (
+                    !cached ||
+                    (cached.source.revision ?? 1) <= (source.revision ?? 1)
+                )
+                    displayCache.current.set(source.id, result);
                 return result;
             } catch (err) {
                 return {
@@ -132,13 +151,7 @@ export function ConversationChat({
             if (!ticket.isCurrent()) return undefined;
             await scope.assertCurrent();
             if (!ticket.isCurrent()) return undefined;
-            setMessages((previous) =>
-                [
-                    ...new Map(
-                        [...previous, ...mapped].map((m) => [m.id, m]),
-                    ).values(),
-                ].sort((a, b) => b.source.id - a.source.id),
-            );
+            setMessages((previous) => mergeMessageHistory(previous, mapped));
             return mapped;
         },
         [display],
@@ -155,7 +168,7 @@ export function ConversationChat({
         for (const m of mapped) {
             if (!ticket.isCurrent() || AppState.currentState !== 'active')
                 return;
-            if (m.isMine || m.decryptError) continue;
+            if (m.isMine || m.decryptError || m.source.deleted_at) continue;
             const shouldRead = privacy.read_receipts_enabled;
             const acknowledged = shouldRead
                 ? activity.read
@@ -202,6 +215,7 @@ export function ConversationChat({
                     const window = await catchUpMessages(
                         (before) => scope.api.messages(c.id, before),
                         newestPollId.current,
+                        oldestId.current,
                     );
                     const mapped = await accept(window.messages, scope, ticket);
                     if (!mapped || !ticket.isCurrent()) return;
@@ -347,118 +361,359 @@ export function ConversationChat({
             }
         }
     };
+    const edit = async () => {
+        const activity = lifetime.current;
+        if (!editing || mutating || !activity?.ticket.isCurrent()) return;
+        setMutating(true);
+        setError(null);
+        try {
+            const scope = await activity.scope;
+            const encrypted = await encryptMessage(
+                { text: editText.trim() || undefined, file: editing.file },
+                editing.source.conversation_id,
+                messageRecipientIds(editing.source.encrypted_body),
+                scope,
+            );
+            const updated = await scope.api.editMessage(
+                editing.source.id,
+                encrypted,
+                editing.source.revision ?? 1,
+            );
+            await accept([updated], scope, activity.ticket);
+            if (activity.ticket.isCurrent()) setEditing(undefined);
+        } catch (err) {
+            if (activity.ticket.isCurrent()) setError(errorMessage(err));
+        } finally {
+            setMutating(false);
+        }
+    };
+    const remove = (item: DisplayMessage) =>
+        Alert.alert(
+            'Excluir mensagem?',
+            'A mensagem e seus anexos ficarão indisponíveis para os participantes.',
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Excluir',
+                    style: 'destructive',
+                    onPress: async () => {
+                        const activity = lifetime.current;
+                        if (mutating || !activity?.ticket.isCurrent()) return;
+                        setMutating(true);
+                        try {
+                            const scope = await activity.scope;
+                            const updated = await scope.api.deleteMessage(
+                                item.source.id,
+                                item.source.revision ?? 1,
+                            );
+                            await accept([updated], scope, activity.ticket);
+                            if (
+                                activity.ticket.isCurrent() &&
+                                editing?.id === item.id
+                            )
+                                setEditing(undefined);
+                        } catch (err) {
+                            if (activity.ticket.isCurrent())
+                                setError(errorMessage(err));
+                        } finally {
+                            setMutating(false);
+                        }
+                    },
+                },
+            ],
+        );
+    const displayTitle =
+        conversation?.alias || conversation?.group?.name || title;
     return (
-        <ScreenTemplate scrollable={false}>
-            <View style={styles.header}>
-                <Button
-                    title="Voltar"
-                    variant="secondary"
-                    onPress={() => navigation.goBack()}
+        <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+            <ScreenTemplate
+                scrollable={false}
+                contentContainerStyle={{
+                    paddingHorizontal: 12,
+                    paddingTop: 6,
+                    paddingBottom: 0,
+                }}
+            >
+                <View style={styles.header}>
+                    <IconButton
+                        icon="back"
+                        label="Voltar"
+                        onPress={() => navigation.goBack()}
+                    />
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Informações de ${displayTitle}`}
+                        onPress={onInfo}
+                        style={styles.contact}
+                    >
+                        <Avatar
+                            name={displayTitle}
+                            size={38}
+                            group={!!conversation?.group}
+                        />
+                        <View style={{ flex: 1 }}>
+                            <Label
+                                variant="subtitle"
+                                numberOfLines={1}
+                                style={styles.contactName}
+                            >
+                                {displayTitle}
+                            </Label>
+                            <Label variant="caption">
+                                {conversation?.group
+                                    ? 'Grupo privado'
+                                    : 'Conversa privada'}
+                            </Label>
+                        </View>
+                        <Icon
+                            name="right"
+                            size={17}
+                            color={colors.textSecondary}
+                        />
+                    </Pressable>
+                </View>
+                <SecurityNotice
+                    title="Conversa protegida"
+                    description="Mensagens e arquivos cifrados de ponta a ponta."
                 />
-                <Label variant="subtitle" style={{ flex: 1 }}>
-                    {title}
-                </Label>
-                <Button title="Info" variant="secondary" onPress={onInfo} />
-            </View>
-            <Label variant="caption" style={styles.banner}>
-                🔒 Mensagens e arquivos cifrados no dispositivo
-            </Label>
-            <ErrorMessage message={error ?? pollError} />
-            {loading && <ActivityIndicator />}
-            <FlatList
-                data={messages}
-                keyExtractor={(m) => m.id}
-                inverted
-                contentContainerStyle={{ paddingVertical: 12 }}
-                ListEmptyComponent={
-                    !loading ? (
-                        <Label>Nenhuma mensagem nesta conversa.</Label>
-                    ) : undefined
-                }
-                ListFooterComponent={
-                    hasMore ? (
-                        <Button
-                            title="Carregar mensagens anteriores"
-                            variant="secondary"
-                            isLoading={older}
-                            onPress={loadOlder}
-                        />
-                    ) : undefined
-                }
-                renderItem={({ item }) => (
-                    <View>
-                        <MessageBubble
-                            message={item}
-                            onOpenAttachment={() => {
-                                const attachment = item.source.attachments[0];
-                                if (attachment && item.file)
-                                    navigation.navigate('FileViewer', {
-                                        fileName: item.file.name,
-                                        fileSize: formatBytes(item.file.size),
-                                        attachmentId: attachment.id,
-                                        metadata: item.file,
-                                        isIncoming: !item.isMine,
-                                    });
-                            }}
-                        />
-                        {item.changedUserId && (
-                            <Button
-                                title="Verificar código alterado"
-                                variant="secondary"
-                                onPress={() =>
-                                    navigation.navigate('VerifyContact', {
-                                        userId: String(item.changedUserId),
-                                        name: item.source.sender.name,
-                                        username: item.source.sender.username,
-                                    })
-                                }
+                <ErrorMessage message={error ?? pollError} />
+                {loading && (
+                    <ActivityIndicator
+                        color={colors.primary}
+                        accessibilityLabel="Carregando mensagens"
+                    />
+                )}
+                <FlatList
+                    data={messages}
+                    keyboardShouldPersistTaps="handled"
+                    keyExtractor={(m) => m.id}
+                    inverted
+                    contentContainerStyle={{ paddingVertical: 12 }}
+                    ListEmptyComponent={
+                        !loading ? (
+                            <EmptyState
+                                title="Comece a conversa"
+                                description="Envie uma mensagem ou compartilhe um arquivo com privacidade."
                             />
-                        )}
+                        ) : undefined
+                    }
+                    ListFooterComponent={
+                        hasMore ? (
+                            <Button
+                                title="Carregar mensagens anteriores"
+                                variant="secondary"
+                                isLoading={older}
+                                onPress={loadOlder}
+                            />
+                        ) : undefined
+                    }
+                    renderItem={({ item, index }) => (
+                        <View>
+                            {(index === messages.length - 1 ||
+                                new Date(
+                                    messages[index + 1].source.accepted_at,
+                                ).toDateString() !==
+                                    new Date(
+                                        item.source.accepted_at,
+                                    ).toDateString()) && (
+                                <Label variant="caption" style={styles.date}>
+                                    {new Date(
+                                        item.source.accepted_at,
+                                    ).toLocaleDateString('pt-BR', {
+                                        day: 'numeric',
+                                        month: 'long',
+                                    })}
+                                </Label>
+                            )}
+                            <MessageBubble
+                                message={{
+                                    ...item,
+                                    time:
+                                        item.time +
+                                        (item.source.edited_at &&
+                                        !item.source.deleted_at
+                                            ? ' · editada'
+                                            : ''),
+                                    authorName: conversation?.group
+                                        ? item.authorName
+                                        : undefined,
+                                    receipt: item.source.receipt?.read_at
+                                        ? 'read'
+                                        : item.source.receipt?.delivered_at
+                                          ? 'delivered'
+                                          : 'sent',
+                                }}
+                                onOpenAttachment={() => {
+                                    const attachment =
+                                        item.source.attachments[0];
+                                    if (attachment && item.file)
+                                        navigation.navigate('FileViewer', {
+                                            fileName: item.file.name,
+                                            fileSize: formatBytes(
+                                                item.file.size,
+                                            ),
+                                            attachmentId: attachment.id,
+                                            metadata: item.file,
+                                            isIncoming: !item.isMine,
+                                        });
+                                }}
+                            />
+                            {item.isMine && !item.source.deleted_at && (
+                                <View style={styles.messageActions}>
+                                    {!item.decryptError && (
+                                        <Button
+                                            title="Editar"
+                                            variant="secondary"
+                                            disabled={mutating}
+                                            onPress={() => {
+                                                setEditing(item);
+                                                setEditText(
+                                                    item.text ===
+                                                        'Anexo removido.'
+                                                        ? ''
+                                                        : (item.text ?? ''),
+                                                );
+                                                setError(null);
+                                            }}
+                                        />
+                                    )}
+                                    <Button
+                                        title="Excluir"
+                                        variant="danger"
+                                        disabled={mutating}
+                                        onPress={() => remove(item)}
+                                    />
+                                </View>
+                            )}
+                            {item.changedUserId && (
+                                <Button
+                                    title="Verificar código alterado"
+                                    variant="secondary"
+                                    onPress={() =>
+                                        navigation.navigate('VerifyContact', {
+                                            userId: String(item.changedUserId),
+                                            name: item.source.sender.name,
+                                            username:
+                                                item.source.sender.username,
+                                        })
+                                    }
+                                />
+                            )}
+                        </View>
+                    )}
+                />
+                {editing && (
+                    <View style={styles.editor}>
+                        <Label>Editando mensagem</Label>
+                        <Input
+                            accessibilityLabel="Editar mensagem"
+                            multiline
+                            value={editText}
+                            onChangeText={setEditText}
+                            editable={!mutating}
+                        />
+                        <View style={styles.editorActions}>
+                            <Button
+                                title="Salvar alteração"
+                                disabled={
+                                    mutating ||
+                                    (!editText.trim() && !editing.file)
+                                }
+                                isLoading={mutating}
+                                onPress={edit}
+                            />
+                            <Button
+                                title="Cancelar edição"
+                                variant="secondary"
+                                disabled={mutating}
+                                onPress={() => setEditing(undefined)}
+                            />
+                        </View>
                     </View>
                 )}
-            />
-            <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                style={[
-                    styles.composer,
-                    { paddingBottom: Math.max(spacing.sm, insets.bottom) },
-                ]}
-            >
-                <Input
-                    accessibilityLabel="Mensagem"
-                    placeholder="Escreva uma mensagem"
-                    multiline
-                    value={text}
-                    onChangeText={setText}
-                    editable={!sending}
-                    style={{ minHeight: 48, maxHeight: 120 }}
-                />
-                <View style={styles.composerActions}>
-                    <Button
-                        title="Anexar"
-                        variant="secondary"
+                <View
+                    style={[
+                        styles.composer,
+                        { paddingBottom: Math.max(spacing.sm, insets.bottom) },
+                    ]}
+                >
+                    <IconButton
+                        icon="plus"
+                        label="Anexar arquivo"
                         disabled={!conversation || loading || sending}
                         onPress={() => send(true)}
                     />
-                    <Button
-                        title="Enviar"
+                    <Input
+                        accessibilityLabel="Mensagem"
+                        placeholder="Escreva uma mensagem"
+                        multiline
+                        value={text}
+                        onChangeText={setText}
+                        editable={!sending}
+                        style={styles.composerInput}
+                    />
+                    <IconButton
+                        icon="send"
+                        label="Enviar mensagem"
+                        variant="primary"
                         disabled={!conversation || loading || !text.trim()}
-                        isLoading={sending}
+                        loading={sending}
                         onPress={() => send()}
                     />
                 </View>
-            </KeyboardAvoidingView>
-        </ScreenTemplate>
+            </ScreenTemplate>
+        </KeyboardAvoidingView>
     );
 }
 const styles = StyleSheet.create({
     header: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing.sm,
-        marginBottom: spacing.sm,
+        gap: spacing.xs,
+        paddingBottom: 12,
+        marginBottom: spacing.md,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
     },
-    banner: { backgroundColor: colors.protection, padding: spacing.sm },
-    composerActions: { flexDirection: 'row', gap: spacing.sm },
-    composer: { gap: spacing.sm, paddingVertical: spacing.sm },
+    contact: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        minHeight: 48,
+    },
+    contactName: { fontSize: 16, fontWeight: '600' },
+    composer: {
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        gap: 6,
+        paddingTop: 10,
+        backgroundColor: colors.surface,
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+        marginHorizontal: -12,
+        paddingHorizontal: 10,
+    },
+    composerInput: {
+        flex: 1,
+        minHeight: 48,
+        maxHeight: 120,
+        height: 'auto',
+        backgroundColor: colors.background,
+        paddingTop: 13,
+        paddingBottom: 13,
+        textAlignVertical: 'top',
+    },
+    messageActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        gap: spacing.sm,
+        flexWrap: 'wrap',
+    },
+    editor: { gap: spacing.sm, paddingVertical: spacing.sm },
+    editorActions: { gap: spacing.sm },
+    date: { textAlign: 'center', paddingVertical: 12, fontSize: 11 },
 });

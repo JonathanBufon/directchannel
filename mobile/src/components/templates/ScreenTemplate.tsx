@@ -1,12 +1,13 @@
 // mobile/src/components/templates/ScreenTemplate.tsx
 import React from 'react';
-import { View, StyleSheet, ScrollView, ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Label } from '../atoms/Label';
 import { colors, spacing } from '../../theme';
+import { ScreenHeader } from '../molecules/ScreenHeader';
 
 export interface ScreenTemplateProps {
     title?: string;
+    onBack?: () => void;
     subtitle?: string;
     children: React.ReactNode;
     contentContainerStyle?: ViewStyle;
@@ -15,6 +16,7 @@ export interface ScreenTemplateProps {
 
 export const ScreenTemplate: React.FC<ScreenTemplateProps> = ({
     title,
+    onBack,
     subtitle,
     children,
     contentContainerStyle,
@@ -23,16 +25,11 @@ export const ScreenTemplate: React.FC<ScreenTemplateProps> = ({
     const content = (
         <>
             {title ? (
-                <View style={styles.header}>
-                    <Label variant="title" style={styles.title}>
-                        {title}
-                    </Label>
-                    {subtitle ? (
-                        <Label variant="caption" style={styles.subtitle}>
-                            {subtitle}
-                        </Label>
-                    ) : null}
-                </View>
+                <ScreenHeader
+                    title={title}
+                    subtitle={subtitle}
+                    onBack={onBack}
+                />
             ) : null}
             {children}
         </>
@@ -42,14 +39,19 @@ export const ScreenTemplate: React.FC<ScreenTemplateProps> = ({
         <SafeAreaView style={styles.safeArea} edges={['top']}>
             {scrollable ? (
                 <ScrollView
-                    contentContainerStyle={[styles.scrollContent, contentContainerStyle]}
+                    contentContainerStyle={[
+                        styles.scrollContent,
+                        contentContainerStyle,
+                    ]}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                 >
                     {content}
                 </ScrollView>
             ) : (
-                <View style={[styles.staticContent, contentContainerStyle]}>{content}</View>
+                <View style={[styles.staticContent, contentContainerStyle]}>
+                    {content}
+                </View>
             )}
         </SafeAreaView>
     );
@@ -61,22 +63,15 @@ const styles = StyleSheet.create({
         backgroundColor: colors.background,
     },
     scrollContent: {
-        padding: spacing.lg,
+        paddingHorizontal: 18,
+        paddingTop: spacing.md,
+        paddingBottom: spacing.lg,
         flexGrow: 1,
     },
     staticContent: {
         flex: 1,
-        padding: spacing.lg,
-    },
-    header: {
-        marginBottom: spacing.lg,
-    },
-    title: {
-        color: colors.text,
-        fontWeight: '700',
-    },
-    subtitle: {
-        color: colors.textSecondary,
-        marginTop: spacing.xs,
+        paddingHorizontal: 18,
+        paddingTop: spacing.md,
+        paddingBottom: spacing.lg,
     },
 });

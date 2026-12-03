@@ -75,7 +75,7 @@ final class Conversation extends Model
         return $query->with([
             'participants' => fn (HasMany $query): HasMany => $query->active()->orderBy('id'),
             'participants.user',
-            'latestMessage' => fn (HasOne $query): HasOne => $query->visibleTo($user)
+            'latestMessage' => fn (HasOne $query): HasOne => $query->whereNull('messages.deleted_at')->visibleTo($user)
                 ->select('messages.id', 'messages.conversation_id', 'messages.sender_participant_id', 'messages.accepted_at'),
             'latestMessage.sender.user',
             'group',
@@ -84,6 +84,6 @@ final class Conversation extends Model
 
     public function latestMessage(): HasOne
     {
-        return $this->hasOne(Message::class, 'conversation_id')->ofMany(['accepted_at' => 'max', 'id' => 'max']);
+        return $this->hasOne(Message::class, 'conversation_id')->ofMany(['accepted_at' => 'max', 'id' => 'max'], fn (Builder $query) => $query->whereNull('messages.deleted_at'));
     }
 }

@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Files\DeleteAttachmentAction;
 use App\Actions\Files\DownloadAttachmentAction;
+use App\Actions\Files\UpdateAttachmentAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Messages\MessageMutationRequest;
+use App\Http\Requests\Messages\UpdateEncryptedContentRequest;
 use App\Http\Resources\AttachmentResource;
+use App\Http\Resources\Messages\MessageResource;
 use App\Models\Attachment;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -28,17 +32,13 @@ final class AttachmentController extends Controller
         return $action->execute($attachment);
     }
 
-    public function update(Attachment $attachment): JsonResponse
+    public function update(UpdateEncryptedContentRequest $request, Attachment $attachment, UpdateAttachmentAction $action): MessageResource
     {
-        Gate::authorize('update', $attachment);
-
-        return response()->json(['message' => 'A edição de metadados de anexos está prevista para uma fase futura.'], 501);
+        return new MessageResource($action->execute($attachment, $request->user(), $request->validated('encrypted_body'), (int) $request->validated('expected_revision')));
     }
 
-    public function destroy(Attachment $attachment): JsonResponse
+    public function destroy(MessageMutationRequest $request, Attachment $attachment, DeleteAttachmentAction $action): MessageResource
     {
-        Gate::authorize('delete', $attachment);
-
-        return response()->json(['message' => 'A remoção de anexos está prevista para uma fase futura.'], 501);
+        return new MessageResource($action->execute($attachment, $request->user(), (int) $request->validated('expected_revision')));
     }
 }

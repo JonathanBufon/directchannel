@@ -266,16 +266,17 @@ final class MessagesTest extends TestCase
         }
     }
 
-    public function test_future_mutations_return_501_and_preserve_message(): void
+    public function test_author_can_edit_delete_and_cannot_mutate_a_deleted_message(): void
     {
         [, $sender] = $this->chat();
         $message = $this->message($sender);
         $this->signIn($sender->user);
-        foreach (['PATCH', 'DELETE'] as $method) {
-            $this->json($method, "/api/messages/$message->id", ['encrypted_body' => 'YQ=='])
-                ->assertStatus(501)->assertJsonPath('message', 'A edição e a exclusão de mensagens estarão disponíveis em uma versão futura.');
-        }
-        $this->assertSame($message->encrypted_body, $message->refresh()->encrypted_body);
+        $this->patchJson("/api/messages/$message->id", ['encrypted_body' => 'YQ==', 'expected_revision' => 1])
+            ->assertOk()->assertJsonPath('data.revision', 2);
+        $this->deleteJson("/api/messages/$message->id", ['expected_revision' => 2])->assertOk()->assertJsonPath('data.encrypted_body', '');
+        $this->assertNotNull($message->refresh()->deleted_at);
+        $this->patchJson("/api/messages/$message->id", ['encrypted_body' => 'Yg==', 'expected_revision' => 3])->assertNotFound();
+        $this->deleteJson("/api/messages/$message->id", ['expected_revision' => 3])->assertNotFound();
     }
 
     public function test_non_numeric_message_route_parameters_return_404(): void

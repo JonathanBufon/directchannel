@@ -1,18 +1,19 @@
 // mobile/src/screens/LoginScreen.tsx
-import React, { useState, useCallback, useRef } from 'react';
-import { View, StyleSheet } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { RootNavigationProp } from '../../types/navigation';
-import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
-import { LoginForm, LoginFormData } from '../../components/organisms/LoginForm';
+import React, { useCallback, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Icon } from '../../components/atoms/Icon';
 import { Label } from '../../components/atoms/Label';
-import { colors, spacing, radii } from '../../theme';
+import { LoginForm, LoginFormData } from '../../components/organisms/LoginForm';
+import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
 import { useScreenActivity } from '../../hooks/useScreenActivity';
-import { getAuthToken } from '../../services/storage';
-import { initializeIdentity } from '../../services/crypto';
 import { api, sessionScope } from '../../services/api';
-import { cacheUser, persistSession, deviceName } from '../../services/auth';
+import { cacheUser, deviceName, persistSession } from '../../services/auth';
+import { initializeIdentity } from '../../services/crypto';
 import { ApiError, errorMessage } from '../../services/http';
+import { getAuthToken } from '../../services/storage';
+import { colors, radii, spacing } from '../../theme';
+import { RootNavigationProp } from '../../types/navigation';
 
 export const LoginScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -93,15 +94,13 @@ export const LoginScreen: React.FC = () => {
     const renderHeader = () => (
         <View style={styles.header}>
             <View style={styles.logoBadge}>
-                <Label variant="title" style={styles.logoText}>
-                    D
-                </Label>
+                <Icon name="shield" size={36} />
             </View>
             <Label variant="title" style={styles.title}>
                 DirectChannel
             </Label>
             <Label variant="caption" style={styles.subtitle}>
-                Suas conversas. Sua privacidade.
+                Conversas privadas, conexões de confiança.
             </Label>
         </View>
     );
@@ -125,17 +124,13 @@ const styles = StyleSheet.create({
         marginBottom: spacing.lg,
     },
     logoBadge: {
-        width: 52,
-        height: 52,
-        borderRadius: radii.md,
+        width: 76,
+        height: 76,
+        borderRadius: radii.xl,
         backgroundColor: colors.protection,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: spacing.sm,
-    },
-    logoText: {
-        color: colors.primary,
-        fontWeight: '700',
+        marginBottom: spacing.md,
     },
     title: {
         fontWeight: '700',

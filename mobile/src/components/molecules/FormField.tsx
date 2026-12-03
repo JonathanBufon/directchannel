@@ -1,9 +1,9 @@
 // mobile/src/components/molecules/FormField.tsx
-import React, { forwardRef } from 'react';
-import { View, StyleSheet, ViewStyle } from 'react-native';
-import { Label } from '../atoms/Label';
-import { Input, InputProps, InputRef } from '../atoms/Input';
+import { forwardRef } from 'react';
+import { StyleSheet, View, ViewStyle } from 'react-native';
 import { colors, spacing, typography } from '../../theme';
+import { Input, InputProps, InputRef } from '../atoms/Input';
+import { Label } from '../atoms/Label';
 
 export interface FormFieldProps extends InputProps {
     label: string;
@@ -23,6 +23,7 @@ export const FormField = forwardRef<InputRef, FormFieldProps>(
                 </Label>
 
                 <Input
+                    accessibilityLabel={label}
                     ref={ref}
                     hasError={hasError}
                     {...inputProps}
@@ -35,7 +36,7 @@ export const FormField = forwardRef<InputRef, FormFieldProps>(
                 ) : null}
             </View>
         );
-    }
+    },
 );
 
 FormField.displayName = 'FormField';
@@ -46,8 +47,10 @@ const styles = StyleSheet.create({
         width: '100%',
     },
     label: {
-        marginBottom: spacing.xs,
-        fontWeight: '500',
+        marginBottom: spacing.sm,
+        fontSize: 12,
+        color: colors.textSecondary,
+        fontWeight: '600',
     },
     errorText: {
         color: colors.error,

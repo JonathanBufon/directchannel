@@ -113,6 +113,45 @@ export function createEndpoints(request: ReturnType<typeof createApiClient>) {
             post<Conversation>('/conversations', { user_id }),
         archive: (id: number) =>
             request(`/conversations/${id}`, { method: 'DELETE' }),
+        updateConversation: (id: number, alias: string | null) =>
+            patch<Conversation>(`/conversations/${id}`, { alias }),
+        message: (id: number) => data<Message>(request(`/messages/${id}`)),
+        editMessage: (
+            id: number,
+            encrypted_body: string,
+            expected_revision: number,
+        ) =>
+            patch<Message>(`/messages/${id}`, {
+                encrypted_body,
+                expected_revision,
+            }),
+        deleteMessage: (id: number, expected_revision: number) =>
+            data<Message>(
+                request(`/messages/${id}`, {
+                    method: 'DELETE',
+                    body: { expected_revision },
+                }),
+            ),
+        attachment: (id: number) =>
+            data<{ id: number; message_id: number; size_bytes: number }>(
+                request(`/attachments/${id}`),
+            ),
+        updateAttachment: (
+            id: number,
+            encrypted_body: string,
+            expected_revision: number,
+        ) =>
+            patch<Message>(`/attachments/${id}`, {
+                encrypted_body,
+                expected_revision,
+            }),
+        deleteAttachment: (id: number, expected_revision: number) =>
+            data<Message>(
+                request(`/attachments/${id}`, {
+                    method: 'DELETE',
+                    body: { expected_revision },
+                }),
+            ),
         messages: (id: number, before_id?: number) =>
             request<Page<Message>>(
                 `/conversations/${id}/messages?${query({ limit: 30, before_id })}`,

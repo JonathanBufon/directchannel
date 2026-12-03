@@ -1,17 +1,17 @@
 // mobile/src/components/organisms/LoginForm.tsx
-import React, { useState, useRef } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
-import { FormField } from '../molecules/FormField';
-import { ErrorMessage } from '../molecules/ErrorMessage';
-import { Button } from '../atoms/Button';
-import { Label } from '../atoms/Label';
-import { InputRef } from '../atoms/Input';
+import React, { useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { colors, spacing } from '../../theme';
 import {
+    getFirstError,
     validateEmail,
     validatePassword,
-    getFirstError,
 } from '../../utils/validation';
-import { colors, spacing } from '../../theme';
+import { Button } from '../atoms/Button';
+import { InputRef } from '../atoms/Input';
+import { Label } from '../atoms/Label';
+import { ErrorMessage } from '../molecules/ErrorMessage';
+import { FormField } from '../molecules/FormField';
 
 export interface LoginFormData {
     email: string;
@@ -110,6 +110,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             {/* Botão Primário */}
             <Button
                 title="Entrar"
+                icon="logout"
                 variant="primary"
                 isLoading={isLoading}
                 onPress={handleSubmit}
@@ -124,7 +125,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                     style={styles.linkButton}
                 >
                     <Label variant="body" style={styles.linkText}>
-                        Esqueci minha senha ›
+                        Esqueci minha senha
                     </Label>
                 </Pressable>
             ) : null}
@@ -136,7 +137,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                     style={styles.linkButton}
                 >
                     <Label variant="body" style={styles.linkText}>
-                        Criar conta ›
+                        Criar conta
                     </Label>
                 </Pressable>
             ) : null}
@@ -158,6 +159,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     linkText: {
-        color: colors.text,
+        color: colors.primary,
     },
 });

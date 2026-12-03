@@ -1,17 +1,19 @@
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
+import { SecurityNotice } from '../../components/molecules/SecurityNotice';
 // mobile/src/screens/reports/ReportUserScreen.tsx
+import { useNavigation, useRoute } from '@react-navigation/native';
+import React, { useState } from 'react';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Button } from '../../components/atoms/Button';
+import { Label } from '../../components/atoms/Label';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
-import React, { useState } from 'react';
-import { View, StyleSheet, Pressable, TextInput, Alert } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { colors, radii, spacing } from '../../theme';
 import {
-    RootNavigationProp,
     ReportUserRouteProp,
+    RootNavigationProp,
 } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
-import { Label } from '../../components/atoms/Label';
-import { Button } from '../../components/atoms/Button';
-import { colors, spacing, radii } from '../../theme';
 
 // Motivos canônicos conforme wireframes T10 e A04
 const REASONS = [
@@ -57,19 +59,10 @@ export const ReportUserScreen: React.FC = () => {
     return (
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
-            <View style={styles.header}>
-                <Pressable
-                    onPress={() => navigation.goBack()}
-                    style={styles.backButton}
-                >
-                    <Label variant="title" style={styles.backIcon}>
-                        ‹
-                    </Label>
-                </Pressable>
-                <Label variant="title" style={styles.headerTitle}>
-                    Denunciar usuário
-                </Label>
-            </View>
+            <ScreenHeader
+                title="Denunciar usuário"
+                onBack={() => navigation.goBack()}
+            />
 
             {/* Identificação do Usuário Denunciado */}
             <View style={styles.userBadge}>
@@ -92,6 +85,8 @@ export const ReportUserScreen: React.FC = () => {
                     return (
                         <Pressable
                             key={reason}
+                            accessibilityRole="radio"
+                            accessibilityState={{ checked: isSelected }}
                             onPress={() => setSelectedReason(reason)}
                             style={[
                                 styles.reasonCard,
@@ -126,6 +121,7 @@ export const ReportUserScreen: React.FC = () => {
                     Descrição do comportamento
                 </Label>
                 <TextInput
+                    accessibilityLabel="Descrição do comportamento"
                     placeholder="Descreva o que aconteceu de forma objetiva..."
                     placeholderTextColor={colors.textSecondary}
                     value={description}
@@ -138,13 +134,10 @@ export const ReportUserScreen: React.FC = () => {
             </View>
 
             {/* Aviso de Privacidade Estrito do DirectChannel */}
-            <View style={styles.privacyNotice}>
-                <Label variant="caption" style={styles.privacyText}>
-                    🔒 Não inclua mensagens privadas ou arquivos na descrição. O
-                    operador da plataforma não possui chaves de leitura do seu
-                    histórico.
-                </Label>
-            </View>
+            <SecurityNotice
+                title="Seu histórico continua privado"
+                description="Não inclua mensagens ou arquivos na descrição. A denúncia não libera as chaves de leitura do histórico."
+            />
 
             {/* Botão de Envio */}
             <Button
@@ -161,7 +154,7 @@ export const ReportUserScreen: React.FC = () => {
                 style={styles.cancelLink}
             >
                 <Label variant="body" style={styles.cancelText}>
-                    Cancelar ›
+                    Cancelar
                 </Label>
             </Pressable>
         </ScreenTemplate>
@@ -169,24 +162,6 @@ export const ReportUserScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-    },
-    backButton: {
-        paddingRight: spacing.md,
-        paddingVertical: spacing.xs,
-    },
-    backIcon: {
-        color: colors.text,
-        fontSize: 28,
-        lineHeight: 32,
-    },
-    headerTitle: {
-        fontWeight: '700',
-        color: colors.text,
-    },
     userBadge: {
         backgroundColor: colors.surface,
         padding: spacing.md,
@@ -258,17 +233,6 @@ const styles = StyleSheet.create({
         textAlignVertical: 'top',
         fontSize: 15,
         color: colors.text,
-    },
-    privacyNotice: {
-        backgroundColor: colors.protection,
-        padding: spacing.md,
-        borderRadius: radii.sm,
-        marginBottom: spacing.xl,
-    },
-    privacyText: {
-        color: colors.primary,
-        lineHeight: 18,
-        textAlign: 'center',
     },
     submitButton: {
         width: '100%',

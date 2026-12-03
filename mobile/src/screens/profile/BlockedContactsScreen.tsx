@@ -1,15 +1,16 @@
+import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { RootNavigationProp } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
+import { Avatar } from '../../components/atoms/Avatar';
 import { Button } from '../../components/atoms/Button';
-import { Label } from '../../components/atoms/Label';
 import { ApiRow } from '../../components/molecules/ApiRow';
+import { EmptyState } from '../../components/molecules/EmptyState';
 import { RemoteState } from '../../components/molecules/RemoteState';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { useRemote } from '../../hooks/useRemote';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
+import { RootNavigationProp } from '../../types/navigation';
 export const BlockedContactsScreen = () => {
     const navigation = useNavigation<RootNavigationProp>();
     const [page, setPage] = useState(1),
@@ -38,16 +39,18 @@ export const BlockedContactsScreen = () => {
             ],
         );
     return (
-        <ScreenTemplate title="Contatos bloqueados">
-            <Button
-                title="Voltar"
-                variant="secondary"
-                onPress={() => navigation.goBack()}
-            />
+        <ScreenTemplate
+            title="Contatos bloqueados"
+            onBack={() => navigation.goBack()}
+        >
             <RemoteState {...remote} retry={remote.refresh} />
             {remote.data?.data.map((u) => (
                 <React.Fragment key={u.id}>
-                    <ApiRow title={u.name} detail={`@${u.username}`} />
+                    <ApiRow
+                        title={u.name}
+                        detail={`@${u.username}`}
+                        leading={<Avatar name={u.name} size={42} />}
+                    />
                     <Button
                         title="Desbloquear"
                         variant="secondary"
@@ -57,7 +60,11 @@ export const BlockedContactsScreen = () => {
                 </React.Fragment>
             ))}
             {!remote.loading && !remote.error && !remote.data?.data.length && (
-                <Label>Nenhum contato bloqueado.</Label>
+                <EmptyState
+                    icon="shield"
+                    title="Nenhum contato bloqueado"
+                    description="Você pode gerenciar os bloqueios por aqui."
+                />
             )}
             {page > 1 && (
                 <Button

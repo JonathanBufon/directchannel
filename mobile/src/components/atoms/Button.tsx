@@ -1,106 +1,90 @@
-// mobile/src/components/atoms/Button.tsx
 import React from 'react';
 import {
-    Pressable,
-    Text,
     ActivityIndicator,
-    StyleSheet,
+    Pressable,
     PressableProps,
+    StyleProp,
+    StyleSheet,
+    Text,
     ViewStyle,
 } from 'react-native';
-import { colors, spacing, radii, dimensions, typography } from '../../theme';
-
+import { colors, dimensions, radii, spacing, typography } from '../../theme';
+import { Icon, IconName } from './Icon';
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
-
 interface ButtonProps extends Omit<PressableProps, 'style'> {
     title: string;
     variant?: ButtonVariant;
     isLoading?: boolean;
-    style?: ViewStyle;
+    icon?: IconName;
+    style?: StyleProp<ViewStyle>;
 }
-
 export const Button: React.FC<ButtonProps> = ({
     title,
     variant = 'primary',
     isLoading = false,
+    icon,
     disabled = false,
     style,
     onPress,
+    accessibilityLabel,
     ...rest
 }) => {
-    const isInteractionDisabled = disabled || isLoading;
-
+    const inactive = disabled || isLoading;
+    const foreground = variant === 'secondary' ? colors.text : colors.surface;
     return (
         <Pressable
+            {...rest}
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel ?? title}
+            accessibilityState={{ disabled: inactive, busy: isLoading }}
             onPress={onPress}
-            disabled={isInteractionDisabled}
+            disabled={inactive}
             style={({ pressed }) => [
                 styles.base,
                 styles[variant],
-                pressed && !isInteractionDisabled && styles.pressed,
-                isInteractionDisabled && styles.disabled,
+                pressed && styles.pressed,
+                inactive && styles.disabled,
                 style,
             ]}
-            {...rest}
         >
             {isLoading ? (
-                <ActivityIndicator
-                    color={variant === 'secondary' ? colors.primary : colors.surface}
-                    size="small"
-                />
+                <ActivityIndicator color={foreground} size="small" />
             ) : (
-                <Text
-                    style={[
-                        styles.textBase,
-                        variant === 'secondary' ? styles.textSecondary : styles.textLight,
-                    ]}
-                >
-                    {title}
-                </Text>
+                <>
+                    {icon && <Icon name={icon} size={18} color={foreground} />}
+                    <Text style={[styles.text, { color: foreground }]}>
+                        {title}
+                    </Text>
+                </>
             )}
         </Pressable>
     );
 };
-
 const styles = StyleSheet.create({
     base: {
         minHeight: dimensions.buttonHeight,
         minWidth: dimensions.minTouchArea,
         borderRadius: radii.md,
+        flexDirection: 'row',
+        gap: spacing.sm,
         justifyContent: 'center',
         alignItems: 'center',
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.sm,
+        paddingHorizontal: spacing.md,
+        paddingVertical: 12,
     },
-    // Variações visuais
-    primary: {
-        backgroundColor: colors.primary,
-    },
+    primary: { backgroundColor: colors.primary },
     secondary: {
-        backgroundColor: 'transparent',
+        backgroundColor: colors.surface,
         borderWidth: 1,
-        borderColor: colors.primary,
+        borderColor: colors.border,
     },
-    danger: {
-        backgroundColor: colors.error,
-    },
-    // Estados de interação
-    pressed: {
-        opacity: 0.8,
-    },
-    disabled: {
-        backgroundColor: colors.disabled,
-        borderColor: colors.disabled,
-    },
-    // Estilos de texto
-    textBase: {
+    danger: { backgroundColor: colors.error },
+    pressed: { opacity: 0.78 },
+    disabled: { opacity: 0.45 },
+    text: {
         fontSize: typography.body,
         fontWeight: '600',
-    },
-    textLight: {
-        color: colors.surface,
-    },
-    textSecondary: {
-        color: colors.primary,
+        flexShrink: 1,
+        textAlign: 'center',
     },
 });

@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Messages\DeleteMessageAction;
 use App\Actions\Messages\ListMessagesAction;
 use App\Actions\Messages\MarkMessageReceiptAction;
 use App\Actions\Messages\SendMessageAction;
+use App\Actions\Messages\UpdateMessageAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Messages\ListMessagesRequest;
+use App\Http\Requests\Messages\MessageMutationRequest;
 use App\Http\Requests\Messages\SendMessageRequest;
+use App\Http\Requests\Messages\UpdateEncryptedContentRequest;
 use App\Http\Resources\Messages\MessageResource;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -50,10 +54,20 @@ final class MessageController extends Controller
         return response()->noContent();
     }
 
-    public function future(Message $message): JsonResponse
+    public function show(Request $request, Message $message): MessageResource
     {
         Gate::authorize('view', $message);
 
-        return response()->json(['message' => 'A edição e a exclusão de mensagens estarão disponíveis em uma versão futura.'], 501);
+        return new MessageResource($message->load(['sender.user' => fn ($query) => $query->withTrashed(), 'attachments', 'messageReceipts' => fn ($query) => $query->where('recipient_participant_id', $message->conversation->activeParticipantFor($request->user())->id)]));
+    }
+
+    public function update(UpdateEncryptedContentRequest $request, Message $message, UpdateMessageAction $action): MessageResource
+    {
+        return new MessageResource($action->execute($message, $request->user(), $request->validated('encrypted_body'), (int) $request->validated('expected_revision')));
+    }
+
+    public function destroy(MessageMutationRequest $request, Message $message, DeleteMessageAction $action): MessageResource
+    {
+        return new MessageResource($action->execute($message, $request->user(), (int) $request->validated('expected_revision')));
     }
 }

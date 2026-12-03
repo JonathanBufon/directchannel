@@ -1,19 +1,19 @@
-import React, { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
+import { Button } from '../../components/atoms/Button';
+import { Label } from '../../components/atoms/Label';
+import { ErrorMessage } from '../../components/molecules/ErrorMessage';
+import { FormField } from '../../components/molecules/FormField';
+import { RemoteState } from '../../components/molecules/RemoteState';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
+import { useRemote } from '../../hooks/useRemote';
+import { api } from '../../services/api';
+import { errorMessage } from '../../services/http';
 import {
     AdminReviewReportRouteProp,
     RootNavigationProp,
 } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
-import { Button } from '../../components/atoms/Button';
-import { Label } from '../../components/atoms/Label';
-import { FormField } from '../../components/molecules/FormField';
-import { ErrorMessage } from '../../components/molecules/ErrorMessage';
-import { RemoteState } from '../../components/molecules/RemoteState';
-import { api } from '../../services/api';
-import { errorMessage } from '../../services/http';
-import { useRemote } from '../../hooks/useRemote';
 export const AdminReviewReportScreen = () => {
     const navigation = useNavigation<RootNavigationProp>(),
         { params } = useRoute<AdminReviewReportRouteProp>();
@@ -42,12 +42,10 @@ export const AdminReviewReportScreen = () => {
     };
     const r = remote.data;
     return (
-        <ScreenTemplate title={`Denúncia #${params.reportId}`}>
-            <Button
-                title="Voltar"
-                variant="secondary"
-                onPress={() => navigation.goBack()}
-            />
+        <ScreenTemplate
+            title={`Denúncia #${params.reportId}`}
+            onBack={() => navigation.goBack()}
+        >
             <RemoteState {...remote} retry={remote.refresh} />
             {r && (
                 <>

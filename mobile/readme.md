@@ -37,8 +37,9 @@ Use a porta `API_PORT` de `infra/.env` (por exemplo, `8020`). No aparelho físic
 - O servidor determina o acesso administrativo por `is_admin`. Não existe acesso por e-mail contendo “admin” nem atalho de demonstração.
 - Perfil, privacidade, pesquisa, conversas, grupos, bloqueios, denúncias e administração usam os endpoints existentes. Pesquisa, histórico e listas paginadas respeitam seus cursores/páginas. A foto de perfil continua local porque a API não possui endpoint para avatar.
 - A conversa aberta consulta mensagens a cada quatro segundos, suspende as consultas em segundo plano e recupera páginas pendentes ao voltar. WebSocket e notificações push de mensagens ainda não estão implementados.
+- Em Conversas, “Renomear para mim” salva um nome personalizado sem alterar o contato ou a preferência dos demais participantes. Em Editar perfil, a conta pode ser desativada mediante senha atual.
 - Arquivar uma conversa direta encerra a participação do usuário, conforme o contrato atual do backend. Para receber novamente, reabra a conversa pela pesquisa. A opção não é oferecida para grupos, que possuem seu próprio fluxo de saída.
-- Bloqueio administrativo impede novos logins; o contrato atual do Laravel mantém sessões já emitidas. Configurações administrativas são somente leitura. Edição/exclusão de mensagens e anexos não são oferecidas porque esses endpoints retornam 501.
+- Bloqueio administrativo impede novos logins; o contrato atual do Laravel mantém sessões já emitidas. Configurações administrativas são somente leitura. Mensagens e anexos próprios podem ser editados/excluídos pelo chat e pela tela de arquivo. O nome do arquivo continua cifrado, as mutações exigem a revisão atual e a exclusão é lógica.
 - Recuperação de senha usa o código de seis dígitos enviado pelo Laravel. Com `MAIL_MAILER=log`, o código fica no log local do backend; envio de e-mail exige configurar o transporte de correio.
 
 ## Mensagens e arquivos cifrados

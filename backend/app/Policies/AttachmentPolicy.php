@@ -23,7 +23,7 @@ final class AttachmentPolicy
         $message = $attachment->message;
         $participant = $message->conversation->activeParticipantFor($user);
 
-        return $participant?->canSee($message) === true
+        return $message->deleted_at === null && $participant?->canSee($message) === true
             ? Response::allow()
             : Response::denyAsNotFound('Anexo não encontrado.');
     }

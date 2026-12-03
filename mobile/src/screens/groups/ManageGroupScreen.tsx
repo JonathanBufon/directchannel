@@ -1,20 +1,20 @@
+import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { Button } from '../../components/atoms/Button';
+import { Label } from '../../components/atoms/Label';
+import { ApiRow } from '../../components/molecules/ApiRow';
+import { FormField } from '../../components/molecules/FormField';
+import { RemoteState } from '../../components/molecules/RemoteState';
+import { UserSearch } from '../../components/molecules/UserSearch';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
+import { useRemote } from '../../hooks/useRemote';
+import { api, sessionScope } from '../../services/api';
+import { errorMessage } from '../../services/http';
 import {
     ManageGroupRouteProp,
     RootNavigationProp,
 } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
-import { Button } from '../../components/atoms/Button';
-import { Label } from '../../components/atoms/Label';
-import { FormField } from '../../components/molecules/FormField';
-import { ApiRow } from '../../components/molecules/ApiRow';
-import { UserSearch } from '../../components/molecules/UserSearch';
-import { RemoteState } from '../../components/molecules/RemoteState';
-import { api, sessionScope } from '../../services/api';
-import { errorMessage } from '../../services/http';
-import { useRemote } from '../../hooks/useRemote';
 export const ManageGroupScreen = () => {
     const navigation = useNavigation<RootNavigationProp>(),
         { params } = useRoute<ManageGroupRouteProp>();
@@ -66,12 +66,10 @@ export const ManageGroupScreen = () => {
             ],
         );
     return (
-        <ScreenTemplate title="Gerenciar grupo">
-            <Button
-                title="Voltar"
-                variant="secondary"
-                onPress={() => navigation.goBack()}
-            />
+        <ScreenTemplate
+            title="Gerenciar grupo"
+            onBack={() => navigation.goBack()}
+        >
             <RemoteState {...remote} retry={remote.refresh} />
             {g && !g.is_responsible && (
                 <Label>Somente responsáveis podem gerenciar este grupo.</Label>

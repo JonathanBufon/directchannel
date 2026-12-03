@@ -10,6 +10,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/conversations/{conversation}/messages', [MessageController::class, 'store'])->whereNumber('conversation');
     Route::post('/messages/{message}/delivered', [MessageController::class, 'delivered'])->whereNumber('message');
     Route::post('/messages/{message}/read', [MessageController::class, 'read'])->whereNumber('message');
-    Route::patch('/messages/{message}', [MessageController::class, 'future'])->whereNumber('message');
-    Route::delete('/messages/{message}', [MessageController::class, 'future'])->whereNumber('message');
+    Route::get('/messages/{message}', [MessageController::class, 'show'])->whereNumber('message');
+    Route::patch('/messages/{message}', [MessageController::class, 'update'])->whereNumber('message');
+    Route::delete('/messages/{message}', [MessageController::class, 'destroy'])->whereNumber('message');
 });

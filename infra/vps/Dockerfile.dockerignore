@@ -5,6 +5,10 @@
 !infra/vps/
 !infra/vps/**
 backend/vendor/
+backend/.agents/
+backend/.claude/
+backend/.mcp.json
+backend/boost.json
 backend/node_modules/
 backend/.env*
 backend/storage/app/**

@@ -85,7 +85,7 @@ no banco exclusivo do DirectChannel. Nenhum banco existente deve ser reiniciado.
 O script gera um dump pré-migration em `backups/directchannel/` quando o banco já
 está rodando. Antes de atualizações com dados, guarde também cópia do storage.
 
-Para retornar a imagem anterior compatível com o schema atual:
+Para retornar a uma imagem anterior compatível com o schema e as regras de exclusão atuais:
 
 ```bash
 bash scripts/deploy-directchannel.sh TAG_ANTERIOR
@@ -99,3 +99,9 @@ docker compose --env-file env/directchannel.env -f apps/manual/directchannel.yml
 
 Rollback de imagem não desfaz migrations. Nunca use `down -v`, `migrate:fresh` ou
 troque `APP_KEY`/senha do banco para atualizar este ambiente.
+
+Imagens anteriores aos CRUDs completos ignoram os marcadores de exclusão de
+mensagens/anexos e não são opções de rollback após usar essas operações. Nesse
+caso, desative apenas a API/scheduler com o comando acima e publique uma correção
+para frente. Desfazer a nova migração também elimina nomes personalizados,
+revisões e marcadores de exclusão.

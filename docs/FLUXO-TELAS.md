@@ -161,4 +161,13 @@ flowchart LR
 |---|---|---|
 | T01 Entrar | Implementada (validação, sessão persistente) | [IMPLEMENTACAO.md](IMPLEMENTACAO.md#persistência-e-credenciais) |
 | T16 Perfil | Implementada (avatar, cofre, GPS, notificação, logout) | [IMPLEMENTACAO.md](IMPLEMENTACAO.md#recursos-nativos) |
-| Demais telas | Planejadas | [CRUDS.md](CRUDS.md) |
+| Usuários, conversas, mensagens, grupos, arquivos e denúncias | CRUDs implementados na API e no mobile, respeitando permissões | [CRUDS.md](CRUDS.md) |
+
+## Operações dos CRUDs nas telas
+
+- **T04:** “Renomear para mim” altera o nome personalizado; “Arquivar” encerra a participação na conversa privada.
+- **T06/T13:** mensagens próprias têm “Editar” e “Excluir”, com confirmação para exclusão. Alterações permanecem cifradas e são atualizadas no histórico dos participantes.
+- **T07/T07G:** o autor pode salvar um novo nome cifrado e excluir o anexo; os demais participantes podem consultar/baixar enquanto autorizados.
+- **T17:** desativação da própria conta mediante senha atual e confirmação, seguida de retorno ao login.
+- **T15:** responsáveis podem renomear, gerenciar participantes e encerrar o grupo.
+- **A05:** administradores podem concluir e arquivar denúncias, sem acesso ao conteúdo privado.

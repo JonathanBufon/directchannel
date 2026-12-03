@@ -1,12 +1,17 @@
+import { Icon } from '../../components/atoms/Icon';
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/conversations/CodeChangedScreen.tsx
-import React from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { RootNavigationProp, CodeChangedRouteProp } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
-import { Label } from '../../components/atoms/Label';
+import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
-import { colors, spacing, radii } from '../../theme';
+import { Label } from '../../components/atoms/Label';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
+import { colors, radii, spacing } from '../../theme';
+import {
+    CodeChangedRouteProp,
+    RootNavigationProp,
+} from '../../types/navigation';
 
 export const CodeChangedScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -16,23 +21,15 @@ export const CodeChangedScreen: React.FC = () => {
     return (
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
-            <View style={styles.header}>
-                <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
-                    <Label variant="title" style={styles.backIcon}>
-                        ‹
-                    </Label>
-                </Pressable>
-                <Label variant="title" style={styles.headerTitle}>
-                    Código alterado
-                </Label>
-            </View>
+            <ScreenHeader
+                title="Código alterado"
+                onBack={() => navigation.goBack()}
+            />
 
             {/* Card de Alerta de Mudança de Identidade */}
             <View style={styles.card}>
                 <View style={styles.badge}>
-                    <Label variant="title" style={styles.badgeText}>
-                        CS
-                    </Label>
+                    <Icon name="key" size={34} />
                 </View>
 
                 <Label variant="title" style={styles.title}>
@@ -44,7 +41,9 @@ export const CodeChangedScreen: React.FC = () => {
 
                 <View style={styles.securityBox}>
                     <Label variant="caption" style={styles.securityText}>
-                        Confira a identidade antes de enviar novas mensagens. Isso pode indicar que {name} reinstalou o aplicativo ou trocou de dispositivo.
+                        Confira a identidade antes de enviar novas mensagens.
+                        Isso pode indicar que {name} reinstalou o aplicativo ou
+                        trocou de dispositivo.
                     </Label>
                 </View>
 
@@ -52,14 +51,23 @@ export const CodeChangedScreen: React.FC = () => {
                 <Button
                     title="Verificar novo código"
                     variant="primary"
-                    onPress={() => navigation.replace('VerifyContact', { userId, name, username })}
+                    onPress={() =>
+                        navigation.replace('VerifyContact', {
+                            userId,
+                            name,
+                            username,
+                        })
+                    }
                     style={styles.actionButton}
                 />
 
                 {/* Voltar sem enviar */}
-                <Pressable onPress={() => navigation.goBack()} style={styles.cancelLink}>
+                <Pressable
+                    onPress={() => navigation.goBack()}
+                    style={styles.cancelLink}
+                >
                     <Label variant="body" style={styles.cancelText}>
-                        Voltar sem enviar ›
+                        Voltar sem enviar
                     </Label>
                 </Pressable>
             </View>
@@ -68,24 +76,6 @@ export const CodeChangedScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-    },
-    backButton: {
-        paddingRight: spacing.md,
-        paddingVertical: spacing.xs,
-    },
-    backIcon: {
-        color: colors.text,
-        fontSize: 28,
-        lineHeight: 32,
-    },
-    headerTitle: {
-        fontWeight: '700',
-        color: colors.text,
-    },
     card: {
         backgroundColor: colors.surface,
         padding: spacing.xl,
@@ -103,11 +93,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: spacing.md,
-    },
-    badgeText: {
-        fontSize: 24,
-        color: colors.primary,
-        fontWeight: '700',
     },
     title: {
         fontWeight: '700',

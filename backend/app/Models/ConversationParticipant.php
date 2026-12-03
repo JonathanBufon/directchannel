@@ -18,7 +18,7 @@ final class ConversationParticipant extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['conversation_id', 'user_id', 'joined_at', 'left_at'];
+    protected $fillable = ['conversation_id', 'user_id', 'joined_at', 'left_at', 'alias'];
 
     protected function casts(): array
     {

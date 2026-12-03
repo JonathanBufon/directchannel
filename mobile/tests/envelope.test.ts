@@ -12,10 +12,41 @@ import {
     Identity,
     openMessage,
     sealMessage,
+    messageRecipientIds,
 } from '../src/services/envelope';
 function identity(): Identity {
     return createIdentity();
 }
+test('editing keeps the original recipients and does not disclose history to new group members', () => {
+    const alice = identity(),
+        bob = identity(),
+        newcomer = identity();
+    const original = sealMessage({ text: 'original' }, 9, 1, alice, {
+        1: alice.publicKey,
+        2: bob.publicKey,
+    });
+    const currentKeys: Record<number, string> = {
+        1: alice.publicKey,
+        2: bob.publicKey,
+        3: newcomer.publicKey,
+    };
+    const recipients = Object.fromEntries(
+        messageRecipientIds(original).map((id) => [
+            String(id),
+            currentKeys[id],
+        ]),
+    );
+    const edited = sealMessage({ text: 'editada' }, 9, 1, alice, recipients);
+    assert.deepEqual(messageRecipientIds(edited), [1, 2]);
+    assert.equal(
+        openMessage(edited, 9, 1, 2, bob, alice.publicKey).text,
+        'editada',
+    );
+    assert.throws(
+        () => openMessage(edited, 9, 1, 3, newcomer, alice.publicKey),
+        /não possui a chave/,
+    );
+});
 test('sender and each intended group member can open an envelope, outsiders cannot', () => {
     const users = [identity(), identity(), identity(), identity()];
     const content = { text: 'Olá, grupo! 🔐' };

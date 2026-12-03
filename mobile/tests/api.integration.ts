@@ -329,6 +329,166 @@ test(
                 },
             );
             await t.test(
+                'conversation aliases, encrypted edits, attachment metadata and deletion',
+                async () => {
+                    const conversation = await alice.api.updateConversation(
+                        conversationId,
+                        'Meu teste',
+                    );
+                    assert.equal(conversation.alias, 'Meu teste');
+                    assert.equal(
+                        (await bob.api.conversation(conversationId)).alias,
+                        null,
+                    );
+                    const original = await alice.api.sendMessage(
+                        conversationId,
+                        sealMessage(
+                            { text: 'texto original' },
+                            conversationId,
+                            users[0].id,
+                            alice.identity,
+                            recipients(),
+                        ),
+                    );
+                    const editedBody = sealMessage(
+                        { text: 'texto editado' },
+                        conversationId,
+                        users[0].id,
+                        alice.identity,
+                        recipients(),
+                    );
+                    const edited = await alice.api.editMessage(
+                        original.id,
+                        editedBody,
+                        original.revision ?? 1,
+                    );
+                    assert.equal(edited.revision, 2);
+                    const received = await bob.api.message(original.id);
+                    assert.equal(
+                        openMessage(
+                            received.encrypted_body,
+                            conversationId,
+                            users[0].id,
+                            users[1].id,
+                            bob.identity,
+                            alice.identity.publicKey,
+                        ).text,
+                        'texto editado',
+                    );
+                    await assert.rejects(
+                        alice.api.editMessage(original.id, editedBody, 1),
+                        forbidden(409),
+                    );
+                    await assert.rejects(
+                        bob.api.deleteMessage(original.id, 2),
+                        forbidden(403),
+                    );
+                    await assert.rejects(
+                        charlie.api.message(original.id),
+                        forbidden(404),
+                    );
+
+                    const plain = new TextEncoder().encode(
+                        'arquivo cifrado de teste',
+                    );
+                    const encrypted = encryptFile(plain);
+                    const form = new FormData();
+                    form.append(
+                        'file',
+                        new Blob([Uint8Array.from(encrypted.bytes).buffer]),
+                        'encrypted.bin',
+                    );
+                    const uploaded = await alice.api.upload(
+                        conversationId,
+                        form,
+                    );
+                    const metadata = {
+                        name: 'original.txt',
+                        mimeType: 'text/plain',
+                        size: plain.length,
+                        key: encrypted.key,
+                        nonce: encrypted.nonce,
+                        uploadId: uploaded.id,
+                    };
+                    const attached = await alice.api.sendMessage(
+                        conversationId,
+                        sealMessage(
+                            { file: metadata },
+                            conversationId,
+                            users[0].id,
+                            alice.identity,
+                            recipients(),
+                        ),
+                        [uploaded.id],
+                    );
+                    const attachmentId = attached.attachments[0].id;
+                    const renamed = await alice.api.updateAttachment(
+                        attachmentId,
+                        sealMessage(
+                            { file: { ...metadata, name: 'renomeado.txt' } },
+                            conversationId,
+                            users[0].id,
+                            alice.identity,
+                            recipients(),
+                        ),
+                        attached.revision ?? 1,
+                    );
+                    const renamedContent = openMessage(
+                        renamed.encrypted_body,
+                        conversationId,
+                        users[0].id,
+                        users[1].id,
+                        bob.identity,
+                        alice.identity.publicKey,
+                    );
+                    assert.equal(renamedContent.file?.name, 'renomeado.txt');
+                    const bytes = await bob.request<Uint8Array>(
+                        `/attachments/${attachmentId}/download`,
+                        { responseType: 'bytes' },
+                    );
+                    assert.deepEqual(
+                        decryptFile(
+                            bytes,
+                            renamedContent.file!.key,
+                            renamedContent.file!.nonce,
+                        ),
+                        plain,
+                    );
+                    await assert.rejects(
+                        bob.api.updateAttachment(attachmentId, editedBody, 2),
+                        forbidden(403),
+                    );
+                    const removed = await alice.api.deleteAttachment(
+                        attachmentId,
+                        renamed.revision!,
+                    );
+                    assert.equal(removed.attachments.length, 0);
+                    await assert.rejects(
+                        bob.api.attachment(attachmentId),
+                        forbidden(404),
+                    );
+                    await assert.rejects(
+                        bob.request(`/attachments/${attachmentId}/download`),
+                        forbidden(404),
+                    );
+                    const tombstone = await alice.api.deleteMessage(
+                        original.id,
+                        edited.revision!,
+                    );
+                    assert.ok(tombstone.deleted_at);
+                    assert.equal(
+                        (await bob.api.message(original.id)).encrypted_body,
+                        '',
+                    );
+                    assert.equal(
+                        (await bob.api.messages(conversationId)).data.find(
+                            (m) => m.id === original.id,
+                        )?.encrypted_body,
+                        '',
+                    );
+                },
+            );
+            await t.test(
                 'group creation, rename, add/remove member, roles, leave and close',
                 async () => {
                     const group = await alice.api.createGroup(

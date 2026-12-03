@@ -29,4 +29,20 @@ final class MessagePolicy
         return $participant?->canSee($message) === true
             ? Response::allow() : Response::denyAsNotFound('Mensagem não encontrada.');
     }
+
+    public function update(User $user, Message $message): Response
+    {
+        $visibility = $this->view($user, $message);
+        if ($visibility->denied() || $message->deleted_at !== null) {
+            return Response::denyAsNotFound('Mensagem não encontrada.');
+        }
+
+        return $message->sender->user_id === $user->id
+            ? Response::allow() : Response::deny('Somente o autor pode alterar ou excluir a mensagem.');
+    }
+
+    public function delete(User $user, Message $message): Response
+    {
+        return $this->update($user, $message);
+    }
 }
