@@ -33,6 +33,24 @@ test('the encrypted upload is accepted by Expo Go multipart and cleans temporary
     t.after(() => {
         globalThis.FormData = previousFormData;
     });
+    const previousBlob = globalThis.Blob;
+    // Match Expo Go's RN Blob restriction; Node's Blob silently accepted File.slice.
+    globalThis.Blob = class {
+        constructor(parts: unknown[]) {
+            if (
+                parts.some(
+                    (part) =>
+                        part instanceof ArrayBuffer || ArrayBuffer.isView(part),
+                )
+            )
+                throw new Error(
+                    "Creating blobs from 'ArrayBuffer' and 'ArrayBufferView' are not supported",
+                );
+        }
+    } as unknown as typeof Blob;
+    t.after(() => {
+        globalThis.Blob = previousBlob;
+    });
     const original = new Uint8Array([255, 216, 255, 0, 1, 200, 255, 217]);
     const saved = new Map<string, Uint8Array>();
     let deleted = false;

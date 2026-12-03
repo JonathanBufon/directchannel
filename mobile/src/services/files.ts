@@ -37,12 +37,14 @@ export async function uploadEncryptedFile(
             { encoding: FileSystem.EncodingType.Base64 },
         );
         const body = new FormData();
-        // The transport contains ciphertext; never infer its MIME type from .bin on iOS.
-        body.append(
-            'file',
-            new File(uri).slice(0, undefined, 'application/octet-stream'),
-            'encrypted.bin',
-        );
+        // Expo serializes byte-backed parts directly. File.slice would construct an
+        // RN Blob from a typed array, which Expo Go does not support.
+        const encryptedFile = new File(uri);
+        body.append('file', {
+            name: 'encrypted.bin',
+            type: 'application/octet-stream',
+            bytes: () => encryptedFile.bytes(),
+        } as unknown as Blob);
         await scope.assertCurrent();
         const upload = await scope.api.upload(conversationId, body);
         return {
