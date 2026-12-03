@@ -7,12 +7,16 @@ import { Label } from '../../components/atoms/Label';
 import { Button } from '../../components/atoms/Button';
 import { ApiRow } from '../../components/molecules/ApiRow';
 import { RemoteState } from '../../components/molecules/RemoteState';
+import { FormField } from '../../components/molecules/FormField';
 import { useRemote } from '../../hooks/useRemote';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
 export const ConversationsScreen = () => {
     const navigation = useNavigation<RootNavigationProp>();
     const [page, setPage] = useState(1);
+    const [renaming, setRenaming] = useState<number>();
+    const [alias, setAlias] = useState('');
+    const [busy, setBusy] = useState(false);
     const remote = useRemote(
         useCallback(() => api.conversations(page), [page]),
     );
@@ -56,8 +60,9 @@ export const ConversationsScreen = () => {
                     <React.Fragment key={c.id}>
                         <ApiRow
                             title={
-                                c.group?.name ??
-                                peer?.name ??
+                                c.alias ||
+                                c.group?.name ||
+                                peer?.name ||
                                 'Conta desativada'
                             }
                             detail={
@@ -81,6 +86,53 @@ export const ConversationsScreen = () => {
                                     });
                             }}
                         />
+                        <Button
+                            title="Renomear para mim"
+                            variant="secondary"
+                            disabled={busy}
+                            onPress={() => {
+                                setRenaming(c.id);
+                                setAlias(c.alias ?? '');
+                            }}
+                        />
+                        {renaming === c.id && (
+                            <>
+                                <FormField
+                                    label="Nome da conversa (somente para você)"
+                                    value={alias}
+                                    onChangeText={setAlias}
+                                    maxLength={100}
+                                />
+                                <Button
+                                    title="Salvar nome da conversa"
+                                    disabled={busy}
+                                    onPress={async () => {
+                                        setBusy(true);
+                                        try {
+                                            await api.updateConversation(
+                                                c.id,
+                                                alias.trim() || null,
+                                            );
+                                            setRenaming(undefined);
+                                            await remote.refresh();
+                                        } catch (error) {
+                                            Alert.alert(
+                                                'Erro',
+                                                errorMessage(error),
+                                            );
+                                        } finally {
+                                            setBusy(false);
+                                        }
+                                    }}
+                                />
+                                <Button
+                                    title="Cancelar"
+                                    variant="secondary"
+                                    disabled={busy}
+                                    onPress={() => setRenaming(undefined)}
+                                />
+                            </>
+                        )}
                         {!c.group && (
                             <Button
                                 title="Arquivar"

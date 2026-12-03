@@ -21,4 +21,9 @@ final class ConversationPolicy
     {
         return $this->view($user, $conversation);
     }
+
+    public function update(User $user, Conversation $conversation): Response
+    {
+        return $this->view($user, $conversation);
+    }
 }

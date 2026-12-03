@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
     ActivityIndicator,
+    Alert,
     AppState,
     FlatList,
     KeyboardAvoidingView,
@@ -20,7 +21,12 @@ import { MessageBubble, ChatMessage } from '../molecules/MessageBubble';
 import { ApiScope, sessionScope } from '../../services/api';
 import { createEndpoints } from '../../services/endpoints';
 import { createActivityGate } from '../../services/activity';
-import { catchUpMessages } from '../../services/history';
+import {
+    catchUpMessages,
+    mergeMessageHistory,
+    sameMessageContent,
+} from '../../services/history';
+import { messageRecipientIds } from '../../services/envelope';
 import {
     decryptMessage,
     encryptMessage,
@@ -80,11 +86,15 @@ export function ConversationChat({
     const oldestId = useRef<number | undefined>(undefined);
     const newestPollId = useRef<number | undefined>(undefined);
     const [pollError, setPollError] = useState<string | null>(null);
+    const [editing, setEditing] = useState<DisplayMessage>();
+    const [editText, setEditText] = useState('');
+    const [mutating, setMutating] = useState(false);
 
     const display = useCallback(
         async (source: Message, scope: ApiScope): Promise<DisplayMessage> => {
             const cached = displayCache.current.get(source.id);
-            if (cached) return { ...cached, source };
+            if (cached && sameMessageContent(cached.source, source))
+                return { ...cached, source };
             const base = {
                 id: String(source.id),
                 isMine: source.sender.id === scope.userId,
@@ -95,12 +105,16 @@ export function ConversationChat({
                 authorName: source.sender.name,
                 source,
             };
+            if (source.deleted_at)
+                return { ...base, text: 'Mensagem excluída.' };
             try {
                 const content = await decryptMessage(source, scope),
-                    file = content.file;
+                    file = source.attachments.length ? content.file : undefined;
                 const result = {
                     ...base,
-                    text: content.text,
+                    text:
+                        content.text ||
+                        (!file && content.file ? 'Anexo removido.' : undefined),
                     file,
                     attachment: file
                         ? {
@@ -110,7 +124,11 @@ export function ConversationChat({
                           }
                         : undefined,
                 };
-                displayCache.current.set(source.id, result);
+                if (
+                    !cached ||
+                    (cached.source.revision ?? 1) <= (source.revision ?? 1)
+                )
+                    displayCache.current.set(source.id, result);
                 return result;
             } catch (err) {
                 return {
@@ -132,13 +150,7 @@ export function ConversationChat({
             if (!ticket.isCurrent()) return undefined;
             await scope.assertCurrent();
             if (!ticket.isCurrent()) return undefined;
-            setMessages((previous) =>
-                [
-                    ...new Map(
-                        [...previous, ...mapped].map((m) => [m.id, m]),
-                    ).values(),
-                ].sort((a, b) => b.source.id - a.source.id),
-            );
+            setMessages((previous) => mergeMessageHistory(previous, mapped));
             return mapped;
         },
         [display],
@@ -155,7 +167,7 @@ export function ConversationChat({
         for (const m of mapped) {
             if (!ticket.isCurrent() || AppState.currentState !== 'active')
                 return;
-            if (m.isMine || m.decryptError) continue;
+            if (m.isMine || m.decryptError || m.source.deleted_at) continue;
             const shouldRead = privacy.read_receipts_enabled;
             const acknowledged = shouldRead
                 ? activity.read
@@ -202,6 +214,7 @@ export function ConversationChat({
                     const window = await catchUpMessages(
                         (before) => scope.api.messages(c.id, before),
                         newestPollId.current,
+                        oldestId.current,
                     );
                     const mapped = await accept(window.messages, scope, ticket);
                     if (!mapped || !ticket.isCurrent()) return;
@@ -347,6 +360,67 @@ export function ConversationChat({
             }
         }
     };
+    const edit = async () => {
+        const activity = lifetime.current;
+        if (!editing || mutating || !activity?.ticket.isCurrent()) return;
+        setMutating(true);
+        setError(null);
+        try {
+            const scope = await activity.scope;
+            const encrypted = await encryptMessage(
+                { text: editText.trim() || undefined, file: editing.file },
+                editing.source.conversation_id,
+                messageRecipientIds(editing.source.encrypted_body),
+                scope,
+            );
+            const updated = await scope.api.editMessage(
+                editing.source.id,
+                encrypted,
+                editing.source.revision ?? 1,
+            );
+            await accept([updated], scope, activity.ticket);
+            if (activity.ticket.isCurrent()) setEditing(undefined);
+        } catch (err) {
+            if (activity.ticket.isCurrent()) setError(errorMessage(err));
+        } finally {
+            setMutating(false);
+        }
+    };
+    const remove = (item: DisplayMessage) =>
+        Alert.alert(
+            'Excluir mensagem?',
+            'A mensagem e seus anexos ficarão indisponíveis para os participantes.',
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Excluir',
+                    style: 'destructive',
+                    onPress: async () => {
+                        const activity = lifetime.current;
+                        if (mutating || !activity?.ticket.isCurrent()) return;
+                        setMutating(true);
+                        try {
+                            const scope = await activity.scope;
+                            const updated = await scope.api.deleteMessage(
+                                item.source.id,
+                                item.source.revision ?? 1,
+                            );
+                            await accept([updated], scope, activity.ticket);
+                            if (
+                                activity.ticket.isCurrent() &&
+                                editing?.id === item.id
+                            )
+                                setEditing(undefined);
+                        } catch (err) {
+                            if (activity.ticket.isCurrent())
+                                setError(errorMessage(err));
+                        } finally {
+                            setMutating(false);
+                        }
+                    },
+                },
+            ],
+        );
     return (
         <ScreenTemplate scrollable={false}>
             <View style={styles.header}>
@@ -356,7 +430,7 @@ export function ConversationChat({
                     onPress={() => navigation.goBack()}
                 />
                 <Label variant="subtitle" style={{ flex: 1 }}>
-                    {title}
+                    {conversation?.alias || conversation?.group?.name || title}
                 </Label>
                 <Button title="Info" variant="secondary" onPress={onInfo} />
             </View>
@@ -388,7 +462,15 @@ export function ConversationChat({
                 renderItem={({ item }) => (
                     <View>
                         <MessageBubble
-                            message={item}
+                            message={{
+                                ...item,
+                                time:
+                                    item.time +
+                                    (item.source.edited_at &&
+                                    !item.source.deleted_at
+                                        ? ' · editada'
+                                        : ''),
+                            }}
                             onOpenAttachment={() => {
                                 const attachment = item.source.attachments[0];
                                 if (attachment && item.file)
@@ -401,6 +483,32 @@ export function ConversationChat({
                                     });
                             }}
                         />
+                        {item.isMine && !item.source.deleted_at && (
+                            <View style={styles.composerActions}>
+                                {!item.decryptError && (
+                                    <Button
+                                        title="Editar"
+                                        variant="secondary"
+                                        disabled={mutating}
+                                        onPress={() => {
+                                            setEditing(item);
+                                            setEditText(
+                                                item.text === 'Anexo removido.'
+                                                    ? ''
+                                                    : (item.text ?? ''),
+                                            );
+                                            setError(null);
+                                        }}
+                                    />
+                                )}
+                                <Button
+                                    title="Excluir"
+                                    variant="danger"
+                                    disabled={mutating}
+                                    onPress={() => remove(item)}
+                                />
+                            </View>
+                        )}
                         {item.changedUserId && (
                             <Button
                                 title="Verificar código alterado"
@@ -417,6 +525,34 @@ export function ConversationChat({
                     </View>
                 )}
             />
+            {editing && (
+                <View style={styles.composer}>
+                    <Label>Editando mensagem</Label>
+                    <Input
+                        accessibilityLabel="Editar mensagem"
+                        multiline
+                        value={editText}
+                        onChangeText={setEditText}
+                        editable={!mutating}
+                    />
+                    <View style={styles.composerActions}>
+                        <Button
+                            title="Salvar alteração"
+                            disabled={
+                                mutating || (!editText.trim() && !editing.file)
+                            }
+                            isLoading={mutating}
+                            onPress={edit}
+                        />
+                        <Button
+                            title="Cancelar edição"
+                            variant="secondary"
+                            disabled={mutating}
+                            onPress={() => setEditing(undefined)}
+                        />
+                    </View>
+                </View>
+            )}
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={[

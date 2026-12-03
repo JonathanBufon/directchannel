@@ -8,8 +8,10 @@ use App\Actions\Conversations\ArchiveConversationAction;
 use App\Actions\Conversations\CreateDirectConversationAction;
 use App\Actions\Conversations\ListConversationsAction;
 use App\Actions\Conversations\ShowConversationAction;
+use App\Actions\Conversations\UpdateConversationAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Conversations\StoreConversationRequest;
+use App\Http\Requests\Conversations\UpdateConversationRequest;
 use App\Http\Requests\Users\PaginationRequest;
 use App\Http\Resources\Conversations\ConversationResource;
 use App\Models\Conversation;
@@ -45,5 +47,10 @@ final class ConversationsController extends Controller
         $action->execute($request->user(), $conversation);
 
         return response()->json(['data' => ['message' => 'Conversa arquivada.']]);
+    }
+
+    public function update(UpdateConversationRequest $request, Conversation $conversation, UpdateConversationAction $action): ConversationResource
+    {
+        return new ConversationResource($action->execute($conversation, $request->user(), $request->validated('alias')));
     }
 }

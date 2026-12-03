@@ -9,6 +9,7 @@ import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { colors, spacing, radii } from '../../theme';
 import { getUserProfile } from '../../services/storage';
+import { clearUserSession } from '../../services/storage';
 import { sessionScope } from '../../services/api';
 import { cacheUser, refreshProfile } from '../../services/auth';
 import { errorMessage } from '../../services/http';
@@ -28,6 +29,7 @@ export const EditProfileScreen: React.FC = () => {
     const [email, setEmail] = useState('');
     const [originalEmail, setOriginalEmail] = useState('');
     const [currentPassword, setCurrentPassword] = useState('');
+    const [deletePassword, setDeletePassword] = useState('');
     const [loaded, setLoaded] = useState(false);
     const [avatarUri, setAvatarUri] = useState<string | null>(null);
 
@@ -233,6 +235,61 @@ export const EditProfileScreen: React.FC = () => {
                         Cancelar ›
                     </Label>
                 </Pressable>
+                <Label variant="subtitle">Desativar conta</Label>
+                <Label>
+                    Seu perfil deixará de aparecer nas buscas e sua sessão será
+                    encerrada. A desativação não apaga cópias de mensagens já
+                    recebidas por outras pessoas.
+                </Label>
+                <FormField
+                    label="Senha atual para desativar a conta"
+                    value={deletePassword}
+                    onChangeText={setDeletePassword}
+                    secureTextEntry
+                />
+                <Button
+                    title="Desativar minha conta"
+                    variant="danger"
+                    disabled={!loaded || isLoading || !deletePassword}
+                    onPress={() =>
+                        Alert.alert(
+                            'Desativar sua conta?',
+                            'Essa ação encerra seu acesso ao aplicativo.',
+                            [
+                                { text: 'Cancelar', style: 'cancel' },
+                                {
+                                    text: 'Desativar conta',
+                                    style: 'destructive',
+                                    onPress: async () => {
+                                        setIsLoading(true);
+                                        try {
+                                            const scope = await sessionScope();
+                                            await scope.api.deleteAccount(
+                                                deletePassword,
+                                            );
+                                            if (
+                                                await clearUserSession(
+                                                    scope.token,
+                                                )
+                                            )
+                                                navigation.reset({
+                                                    index: 0,
+                                                    routes: [{ name: 'Login' }],
+                                                });
+                                        } catch (error) {
+                                            Alert.alert(
+                                                'Erro',
+                                                errorMessage(error),
+                                            );
+                                        } finally {
+                                            setIsLoading(false);
+                                        }
+                                    },
+                                },
+                            ],
+                        )
+                    }
+                />
             </View>
         </ScreenTemplate>
     );

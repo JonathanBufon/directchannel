@@ -73,15 +73,15 @@ final class AttachmentsTest extends TestCase
         $this->json($method, '/api/attachments/999999'.$suffix)->assertNotFound();
     }
 
-    public function test_author_gets_501_for_patch_and_delete_without_mutating_attachment_or_file(): void
+    public function test_plaintext_metadata_and_missing_revision_cannot_mutate_attachment_or_file(): void
     {
         Storage::fake('local');
         $author = $this->signIn();
         $attachment = $this->attachment($author);
         Storage::disk('local')->put($attachment->storage_key, 'ciphertext');
-        $this->patchJson('/api/attachments/'.$attachment->id, ['storage_key' => 'public/evil'])->assertStatus(501);
-        $this->patchJson('/api/attachments/'.$attachment->id, [])->assertStatus(501);
-        $this->deleteJson('/api/attachments/'.$attachment->id)->assertStatus(501);
+        $this->patchJson('/api/attachments/'.$attachment->id, ['storage_key' => 'public/evil', 'name' => 'segredo.pdf'])->assertUnprocessable();
+        $this->patchJson('/api/attachments/'.$attachment->id, [])->assertUnprocessable();
+        $this->deleteJson('/api/attachments/'.$attachment->id)->assertUnprocessable();
         $this->assertSame($attachment->storage_key, $attachment->fresh()->storage_key);
         Storage::disk('local')->assertExists($attachment->storage_key);
     }

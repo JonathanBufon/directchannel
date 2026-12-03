@@ -8,10 +8,11 @@ use App\Models\Concerns\UsesMicrosecondTimestamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 final class Attachment extends Model
 {
-    use HasFactory, UsesMicrosecondTimestamps;
+    use HasFactory, SoftDeletes, UsesMicrosecondTimestamps;
 
     public $timestamps = false;
 

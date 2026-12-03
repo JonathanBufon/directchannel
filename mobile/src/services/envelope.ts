@@ -201,6 +201,9 @@ export function sealMessage(
 export function senderKeyOf(encrypted: string): string {
     return envelopeOf(encrypted).senderKey;
 }
+export function messageRecipientIds(encrypted: string): number[] {
+    return Object.keys(envelopeOf(encrypted).recipients).map(Number);
+}
 export function openMessage(
     encrypted: string,
     conversationId: number,

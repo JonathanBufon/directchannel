@@ -14,7 +14,7 @@ final class ListConversationsAction
 {
     public function execute(User $user): LengthAwarePaginator
     {
-        $latestVisible = Message::query()->visibleTo($user)
+        $latestVisible = Message::query()->whereNull('messages.deleted_at')->visibleTo($user)
             ->whereColumn('messages.conversation_id', 'conversations.id')->selectRaw('MAX(accepted_at)');
 
         return Conversation::query()

@@ -21,6 +21,7 @@ export interface Conversation {
     id: Id;
     kind: string;
     created_at: string;
+    alias?: string | null;
     group: { id: Id; name: string } | null;
     participants: { user_id: Id; user: PublicUser | null }[];
     latest_message: { id: Id; accepted_at: string } | null;
@@ -42,6 +43,9 @@ export interface Message {
     conversation_id: Id;
     encrypted_body: string;
     accepted_at: string;
+    revision?: number;
+    edited_at?: string | null;
+    deleted_at?: string | null;
     sender: PublicUser;
     attachments: { id: Id; size_bytes: number }[];
     receipt: { delivered_at: string | null; read_at: string | null } | null;

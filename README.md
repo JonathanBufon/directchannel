@@ -175,7 +175,7 @@ directchannel/
 - [x] Cifragem no dispositivo e assinatura de mensagens (protocolo inicial; sem Double Ratchet ou backup das chaves)
 - [x] Painel administrativo A01–A06 integrado à API
 
-O chat aberto consulta mensagens a cada quatro segundos. Avatar permanece local, e edição/exclusão de mensagens e anexos aguardam suporte da API. Detalhes e limitações no [README mobile](mobile/readme.md).
+O chat aberto consulta mensagens a cada quatro segundos. Avatar permanece local. Os seis CRUDs incluem edição/exclusão de conteúdo próprio, nome personalizado de conversa e desativação de conta; mensagens e metadados de arquivos permanecem cifrados. Detalhes e limitações no [README mobile](mobile/readme.md).
 
 Veja as [issues abertas](https://github.com/JonathanBufon/directchannel/issues) para a lista completa.
 

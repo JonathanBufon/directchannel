@@ -19,6 +19,7 @@ final class ConversationResource extends JsonResource
             'id' => $this->id,
             'kind' => $this->kind->value,
             'created_at' => $this->created_at,
+            'alias' => $this->participants->firstWhere('user_id', $request->user()->id)?->alias,
             'group' => $this->group === null ? null : ['id' => $this->group->id, 'name' => $this->group->name],
             'participants' => $this->participants->where('user_id', '!=', $request->user()->id)
                 ->map(fn (ConversationParticipant $participant): array => [

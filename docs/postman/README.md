@@ -26,8 +26,7 @@ o ambiente selecionado sobrescreve esse valor. Não inclua `/api` novamente nas 
    registra entrega/leitura como B, cria/renomeia grupo, remove/reinsere B,
    promove/rebaixa B, sai transferindo a responsabilidade e encerra o grupo como B.
    Bloqueia/desbloqueia B, cria/consulta denúncia, arquiva a conversa e faz logout.
-4. Veja **Test Results**: todos os requests verificam o status. Operações futuras
-   (PATCH/DELETE de mensagens/anexos) esperam **501**. As consultas incluem HEAD,
+4. Veja **Test Results**: todos os requests verificam o status. PATCH/DELETE de mensagens e anexos exigem `expected_revision` e retornam **200**. O Runner atualiza `messageRevision` a cada mutação e exclui a mensagem somente depois das verificações dos anexos. As consultas incluem HEAD,
    também registrado automaticamente pelo Laravel. As variáveis ficam na collection;
    não crie variáveis de ambiente com os mesmos nomes dos IDs/tokens.
 

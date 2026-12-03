@@ -62,7 +62,7 @@ final class CrossReviewTest extends ApiTestCase
         $this->api($method, $uri)->assertNotFound();
         // Authorship must not affect the 404; the exact join boundary is inclusive.
         DB::table('messages')->where('id', $message->id)->update(['accepted_at' => $active->getRawOriginal('joined_at')]);
-        $this->api($method, $uri)->assertStatus(in_array($method, ['PATCH', 'DELETE'], true) ? ($isAuthor ? 501 : 403) : 200);
+        $this->api($method, $uri, ['encrypted_body' => 'YQ==', 'expected_revision' => 1])->assertStatus(in_array($method, ['PATCH', 'DELETE'], true) ? ($isAuthor ? 200 : 403) : 200);
     }
 
     public static function domainTimestamps(): array

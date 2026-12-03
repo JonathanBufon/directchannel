@@ -26,6 +26,9 @@ final class Message extends Model
     {
         return [
             'accepted_at' => 'immutable_datetime',
+            'edited_at' => 'immutable_datetime',
+            'deleted_at' => 'immutable_datetime',
+            'revision' => 'integer',
             'conversation_id' => 'integer',
             'sender_participant_id' => 'integer',
             'encrypted_body' => Binary::class,

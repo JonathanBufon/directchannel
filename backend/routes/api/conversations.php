@@ -9,5 +9,6 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/conversations', [ConversationsController::class, 'index']);
     Route::post('/conversations', [ConversationsController::class, 'store']);
     Route::get('/conversations/{conversation}', [ConversationsController::class, 'show']);
+    Route::patch('/conversations/{conversation}', [ConversationsController::class, 'update']);
     Route::delete('/conversations/{conversation}', [ConversationsController::class, 'destroy']);
 });
