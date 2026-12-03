@@ -2,10 +2,12 @@ FROM php:8.4-apache
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git unzip libpq-dev libzip-dev libonig-dev libjpeg62-turbo-dev libpng-dev \
-    && docker-php-ext-configure gd --with-jpeg \
-    && for extension in pdo_pgsql zip mbstring opcache pcntl gd; do \
+    && for extension in pdo_pgsql zip mbstring opcache pcntl; do \
          php -r "exit(extension_loaded('$extension') ? 0 : 1);" || docker-php-ext-install "$extension"; \
        done \
+    && docker-php-ext-configure gd --with-jpeg \
+    && docker-php-ext-install gd \
+    && php -r 'exit(extension_loaded("gd") && gd_info()["JPEG Support"] ? 0 : 1);' \
     && a2enmod rewrite headers setenvif \
     && rm -rf /var/lib/apt/lists/*
 
