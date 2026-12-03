@@ -12,6 +12,7 @@ import { clearUserSession } from '../../services/storage';
 import { sessionScope } from '../../services/api';
 import { cacheUser, refreshProfile } from '../../services/auth';
 import { errorMessage } from '../../services/http';
+import { compressProfilePhoto } from '../../services/profilePhoto';
 import { capturePhoto, pickImageFromGallery } from '../../services/natives';
 import { colors, spacing } from '../../theme';
 import { RootNavigationProp } from '../../types/navigation';
@@ -33,6 +34,7 @@ export const EditProfileScreen: React.FC = () => {
     const [currentPassword, setCurrentPassword] = useState('');
     const [deletePassword, setDeletePassword] = useState('');
     const [loaded, setLoaded] = useState(false);
+    const [avatarChanged, setAvatarChanged] = useState(false);
     const [avatarUri, setAvatarUri] = useState<string | null>(null);
 
     const [touched, setTouched] = useState<{ [key: string]: boolean }>({});
@@ -70,7 +72,10 @@ export const EditProfileScreen: React.FC = () => {
         try {
             setIsLoadingPhoto(true);
             const uri = await capturePhoto();
-            if (uri) setAvatarUri(uri);
+            if (uri) {
+                setAvatarUri(uri);
+                setAvatarChanged(true);
+            }
         } catch (error) {
             dialog.alert('Câmera', (error as Error).message);
         } finally {
@@ -82,7 +87,10 @@ export const EditProfileScreen: React.FC = () => {
         try {
             setIsLoadingPhoto(true);
             const uri = await pickImageFromGallery();
-            if (uri) setAvatarUri(uri);
+            if (uri) {
+                setAvatarUri(uri);
+                setAvatarChanged(true);
+            }
         } catch (error) {
             dialog.alert('Galeria', (error as Error).message);
         } finally {
@@ -94,12 +102,19 @@ export const EditProfileScreen: React.FC = () => {
         setTouched({ name: true, username: true, email: true });
 
         const hasError = getFirstError(errors);
-        if (hasError || isLoading) return;
+        if (hasError || isLoading || isLoadingPhoto) return;
 
         setIsLoading(true);
         try {
             const scope = await sessionScope();
             const user = await scope.api.updateProfile({
+                ...(avatarChanged
+                    ? {
+                          avatar_base64: avatarUri
+                              ? await compressProfilePhoto(avatarUri)
+                              : null,
+                      }
+                    : {}),
                 name: name.trim(),
                 username: username.trim().replace(/^@/, ''),
                 email: email.trim(),
@@ -107,7 +122,13 @@ export const EditProfileScreen: React.FC = () => {
                     ? { current_password: currentPassword }
                     : {}),
             });
-            await cacheUser(user, scope.token, avatarUri);
+            await cacheUser(user, scope.token);
+            setAvatarChanged(false);
+            setAvatarUri(
+                user.avatar_base64
+                    ? `data:image/jpeg;base64,${user.avatar_base64}`
+                    : null,
+            );
 
             dialog.alert('Sucesso', 'Perfil atualizado com sucesso.', [
                 { text: 'OK', onPress: () => navigation.goBack() },
@@ -151,6 +172,7 @@ export const EditProfileScreen: React.FC = () => {
                         title="Tirar foto"
                         icon="camera"
                         variant="secondary"
+                        disabled={isLoading}
                         isLoading={isLoadingPhoto}
                         onPress={handleTakePhoto}
                         style={styles.photoButton}
@@ -159,6 +181,7 @@ export const EditProfileScreen: React.FC = () => {
                         title="Galeria"
                         icon="file"
                         variant="secondary"
+                        disabled={isLoading}
                         isLoading={isLoadingPhoto}
                         onPress={handlePickGallery}
                         style={styles.photoButton}
@@ -166,6 +189,17 @@ export const EditProfileScreen: React.FC = () => {
                 </View>
             </View>
 
+            {avatarUri && (
+                <Button
+                    title="Remover foto"
+                    variant="secondary"
+                    disabled={isLoading || isLoadingPhoto}
+                    onPress={() => {
+                        setAvatarUri(null);
+                        setAvatarChanged(true);
+                    }}
+                />
+            )}
             {/* Formulário de Campos */}
             <View style={styles.form}>
                 <FormField
@@ -209,7 +243,8 @@ export const EditProfileScreen: React.FC = () => {
                     />
                 )}
                 <Label variant="caption">
-                    A foto de perfil fica salva apenas neste aparelho.
+                    A foto será comprimida e salva na sua conta ao salvar as
+                    alterações.
                 </Label>
                 {/* Botão Salvar */}
                 <Button

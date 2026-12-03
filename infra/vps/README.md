@@ -131,3 +131,17 @@ desativar o recurso, o operador pode definir `BROADCAST_CONNECTION=null` no
 ambiente da API, recriá-la e parar somente `directchannel-reverb`; não é
 necessário alterar banco ou volumes. Continuam valendo as restrições de rollback
 das imagens anteriores aos CRUDs completos.
+
+## Foto de perfil
+
+A imagem da API inclui GD com suporte a JPEG. A migration aditiva
+`2026_12_03_112334_add_avatar_base64_to_users_table` cria uma coluna de texto
+nullable em `users`. O deploy exige reconstruir a imagem e executar a migration;
+o script manual já faz backup antes dessa etapa. A API salva somente a miniatura
+JPEG comprimida (até 256 × 256 pixels e 48 KB), sem arquivos públicos de avatar.
+As fotos de anexos continuam cifradas no storage, sem conversão no servidor.
+
+Risco baixo: a coluna é opcional e não altera registros existentes. Verifique
+`php artisan migrate:status`, a extensão GD e o healthcheck após o deploy.
+Para rollback, uma imagem anterior compatível com os CRUDs/Reverb pode ignorar
+a coluna, mantendo os dados; não reverta a migration, pois isso apagaria fotos.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Profile;
 
 use App\Models\User;
+use App\Support\ProfilePhoto;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 final class UpdateProfileAction
 {
-    public function __construct(private readonly VerifyCurrentPasswordAction $verifyPassword) {}
+    public function __construct(private readonly VerifyCurrentPasswordAction $verifyPassword, private readonly ProfilePhoto $photos) {}
 
     public function execute(User $user, array $data): User
     {
@@ -22,6 +23,9 @@ final class UpdateProfileAction
                 if (isset($data['email']) && $data['email'] !== $locked->email) {
                     $this->verifyPassword->execute($locked, $data['current_password'] ?? '');
                     $locked->email_verified_at = null;
+                }
+                if (array_key_exists('avatar_base64', $data)) {
+                    $locked->avatar_base64 = $data['avatar_base64'] === null ? null : $this->photos->compress($data['avatar_base64']);
                 }
                 $locked->fill(Arr::only($data, ['name', 'username', 'email']))->save();
 

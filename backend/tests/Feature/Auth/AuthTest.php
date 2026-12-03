@@ -196,7 +196,7 @@ final class AuthTest extends TestCase
         $user = $this->user();
         $token = $this->login($user)->json('data.token');
         foreach (['/api/me', '/api/user'] as $uri) {
-            $this->authenticated('GET', $uri, $token)->assertOk()->assertExactJson(['data' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'username' => $user->username, 'is_admin' => false]]);
+            $this->authenticated('GET', $uri, $token)->assertOk()->assertExactJson(['data' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'username' => $user->username, 'is_admin' => false, 'avatar_base64' => null]]);
         }
     }
 

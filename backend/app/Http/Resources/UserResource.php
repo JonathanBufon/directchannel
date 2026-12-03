@@ -17,6 +17,7 @@ final class UserResource extends JsonResource
             'email' => $this->email,
             'username' => $this->username,
             'is_admin' => $this->is_admin,
+            'avatar_base64' => $this->avatar_base64,
         ];
     }
 }

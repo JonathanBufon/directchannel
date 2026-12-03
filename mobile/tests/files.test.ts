@@ -187,3 +187,119 @@ test('the encrypted upload is accepted by Expo Go multipart and cleans temporary
         /Unsupported FormDataPart implementation/,
     );
 });
+
+test('image preview decrypts privately, never opens another app, and removes its cache on close', async () => {
+    const original = new Uint8Array([255, 216, 255, 0, 1, 2]);
+    const encrypted = envelope.encryptFile(original);
+    const written = new Map<string, Uint8Array>();
+    let shared = 0;
+    let current = true;
+    let downloads = 0;
+    const scope = {
+        assertCurrent: async () => {
+            if (!current) throw new Error('Sessão mudou');
+        },
+        request: async (path: string, options: any) => {
+            assert.equal(path, '/attachments/42/download');
+            assert.equal(options.responseType, 'bytes');
+            downloads++;
+            return encrypted.bytes;
+        },
+    };
+    const modules: Record<string, unknown> = {
+        'expo-file-system': {},
+        'expo-file-system/legacy': {
+            cacheDirectory: 'file:///cache/',
+            EncodingType: { Base64: 'base64' },
+            makeDirectoryAsync: async () => {},
+            writeAsStringAsync: async (uri: string, value: string) => {
+                written.set(uri, envelope.decodeBase64(value));
+            },
+            deleteAsync: async (dir: string) => {
+                for (const key of written.keys())
+                    if (key.startsWith(dir)) written.delete(key);
+            },
+        },
+        'expo-image-manipulator': {
+            SaveFormat: { JPEG: 'jpeg' },
+            ImageManipulator: {
+                manipulate: () => ({
+                    renderAsync: async () => ({
+                        saveAsync: async (options: any) => {
+                            assert.deepEqual(options, {
+                                format: 'jpeg',
+                                compress: 0.9,
+                            });
+                            const uri = 'file:///cache/converted.jpg';
+                            written.set(uri, original);
+                            return { uri };
+                        },
+                        release: () => {},
+                    }),
+                    release: () => {},
+                }),
+            },
+        },
+        'expo-sharing': {
+            isAvailableAsync: async () => true,
+            shareAsync: async () => {
+                shared++;
+            },
+        },
+        'expo-crypto': { randomUUID: () => 'preview-uuid' },
+        './api': { sessionScope: async () => scope },
+        './envelope': envelope,
+    };
+    const module = { exports: {} as typeof import('../src/services/files') };
+    new Function('require', 'module', 'exports', source)(
+        (id: string) => modules[id],
+        module,
+        module.exports,
+    );
+    const metadata = {
+        name: 'foto.jpg',
+        mimeType: 'image/jpeg',
+        key: encrypted.key,
+        nonce: encrypted.nonce,
+        size: original.length,
+        uploadId: 1,
+    };
+    const preview = await module.exports.prepareImagePreview(
+        42,
+        metadata,
+        scope as any,
+    );
+    assert.deepEqual(written.get(preview.uri), original);
+    assert.equal(shared, 0);
+    await preview.dispose();
+    assert.equal(written.size, 0);
+    await assert.rejects(
+        module.exports.prepareImagePreview(
+            42,
+            { ...metadata, name: 'file.pdf', mimeType: 'application/pdf' },
+            scope as any,
+        ),
+        /não tem prévia/,
+    );
+    assert.equal(downloads, 1);
+    current = false;
+    await assert.rejects(
+        module.exports.prepareImagePreview(42, metadata, scope as any),
+        /Sessão mudou/,
+    );
+    assert.equal(written.size, 0);
+    current = true;
+    await module.exports.openEncryptedFile(42, metadata, scope as any);
+    assert.equal(shared, 1);
+    assert.equal(written.size, 0);
+    const heic = await module.exports.prepareImagePreview(
+        42,
+        { ...metadata, name: 'foto.heic', mimeType: 'image/heic' },
+        scope as any,
+    );
+    assert.equal(heic.uri, 'file:///cache/converted.jpg');
+    assert.equal(written.size, 2);
+    await heic.dispose();
+    assert.equal(written.size, 0);
+    assert.equal(shared, 1);
+});

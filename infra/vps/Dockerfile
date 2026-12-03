@@ -1,8 +1,9 @@
 FROM php:8.4-apache
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git unzip libpq-dev libzip-dev libonig-dev \
-    && for extension in pdo_pgsql zip mbstring opcache pcntl; do \
+    git unzip libpq-dev libzip-dev libonig-dev libjpeg62-turbo-dev libpng-dev \
+    && docker-php-ext-configure gd --with-jpeg \
+    && for extension in pdo_pgsql zip mbstring opcache pcntl gd; do \
          php -r "exit(extension_loaded('$extension') ? 0 : 1);" || docker-php-ext-install "$extension"; \
        done \
     && a2enmod rewrite headers setenvif \

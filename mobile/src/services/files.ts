@@ -59,21 +59,37 @@ export async function uploadEncryptedFile(
         await FileSystem.deleteAsync(uri, { idempotent: true });
     }
 }
-export async function openEncryptedFile(
+export interface PreparedImage {
+    uri: string;
+    dispose(): Promise<void>;
+}
+export function isPreviewableImage(file: FileMetadata): boolean {
+    const supported = [
+        'image/jpeg',
+        'image/jpg',
+        'image/png',
+        'image/heic',
+        'image/heif',
+        'image/webp',
+        'image/gif',
+        'image/bmp',
+    ];
+    return (
+        supported.includes(file.mimeType.toLowerCase()) ||
+        (file.mimeType === 'application/octet-stream' &&
+            /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(file.name))
+    );
+}
+async function downloadDecryptedFile(
     attachmentId: number,
     metadata: FileMetadata,
-) {
-    if (!(await Sharing.isAvailableAsync()))
-        throw new Error(
-            'Não há um aplicativo disponível para abrir este arquivo.',
-        );
-    const scope = await sessionScope();
+    scope: ApiScope,
+): Promise<PreparedImage> {
     const bytes = await scope.request<Uint8Array>(
         `/attachments/${attachmentId}/download`,
         { responseType: 'bytes', timeoutMs: 60000 },
     );
     const plain = decryptFile(bytes, metadata.key, metadata.nonce);
-    // A unique directory avoids overwriting an open file with the same name.
     const dir = `${FileSystem.cacheDirectory}dc-open-${Crypto.randomUUID()}/`;
     const name =
         metadata.name
@@ -81,18 +97,93 @@ export async function openEncryptedFile(
             .replace(/^\.+/, '_')
             .slice(-160) || 'arquivo';
     const uri = dir + name;
+    const dispose = () => FileSystem.deleteAsync(dir, { idempotent: true });
     try {
         await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
         await FileSystem.writeAsStringAsync(uri, encodeBase64(plain), {
             encoding: FileSystem.EncodingType.Base64,
         });
         await scope.assertCurrent();
-        await Sharing.shareAsync(uri, {
+        return { uri, dispose };
+    } catch (error) {
+        await dispose().catch(() => undefined);
+        throw error;
+    }
+}
+export async function prepareImagePreview(
+    attachmentId: number,
+    metadata: FileMetadata,
+    context?: ApiScope,
+): Promise<PreparedImage> {
+    if (!isPreviewableImage(metadata))
+        throw new Error('Este arquivo não tem prévia de imagem.');
+    const scope = context ?? (await sessionScope());
+    const file = await downloadDecryptedFile(attachmentId, metadata, scope);
+    if (
+        !/heic|heif/i.test(metadata.mimeType) &&
+        !/\.(heic|heif)$/i.test(metadata.name)
+    )
+        return file;
+    let convertedUri: string | undefined;
+    try {
+        // Use a temporary JPEG for the preview; keep the encrypted original unchanged.
+        const { ImageManipulator, SaveFormat } =
+            await import('expo-image-manipulator');
+        const manipulator = ImageManipulator.manipulate(file.uri);
+        let image:
+            Awaited<ReturnType<typeof manipulator.renderAsync>> | undefined;
+        try {
+            image = await manipulator.renderAsync();
+            const converted = await image.saveAsync({
+                format: SaveFormat.JPEG,
+                compress: 0.9,
+            });
+            convertedUri = converted.uri;
+        } finally {
+            image?.release();
+            manipulator.release();
+        }
+        await scope.assertCurrent();
+        return {
+            uri: convertedUri!,
+            dispose: async () => {
+                try {
+                    await FileSystem.deleteAsync(convertedUri!, {
+                        idempotent: true,
+                    });
+                } finally {
+                    await file.dispose();
+                }
+            },
+        };
+    } catch (error) {
+        if (convertedUri)
+            await FileSystem.deleteAsync(convertedUri, {
+                idempotent: true,
+            }).catch(() => undefined);
+        await file.dispose().catch(() => undefined);
+        throw error;
+    }
+}
+export async function openEncryptedFile(
+    attachmentId: number,
+    metadata: FileMetadata,
+    context?: ApiScope,
+) {
+    if (!(await Sharing.isAvailableAsync()))
+        throw new Error(
+            'Não há um aplicativo disponível para abrir este arquivo.',
+        );
+    const scope = context ?? (await sessionScope());
+    const file = await downloadDecryptedFile(attachmentId, metadata, scope);
+    try {
+        await scope.assertCurrent();
+        await Sharing.shareAsync(file.uri, {
             mimeType: metadata.mimeType,
             dialogTitle: metadata.name,
         });
     } finally {
-        await FileSystem.deleteAsync(dir, { idempotent: true });
+        await file.dispose();
     }
 }
 export const formatBytes = (bytes: number) =>

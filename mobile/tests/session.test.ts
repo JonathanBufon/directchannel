@@ -85,3 +85,21 @@ test('partially failed logins do not expose mismatched tokens and profiles', asy
     await assert.rejects(sessions.replace('b', user('bob')));
     assert.deepEqual(await sessions.snapshot(), { token: null, user: null });
 });
+
+test('server profile photo restores on a fresh device and overrides obsolete temporary paths', async () => {
+    const { sessions } = store();
+    const photo = 'data:image/jpeg;base64,compressed-photo';
+    await sessions.replace('a', { ...user('alice'), avatarUri: photo });
+    assert.equal((await sessions.snapshot()).user?.avatarUri, photo);
+    await sessions.update('a', {
+        ...user('alice'),
+        avatarUri: 'file:///old-cache.jpg',
+    });
+    await sessions.replace('new-login', { ...user('alice'), avatarUri: photo });
+    assert.equal((await sessions.snapshot()).user?.avatarUri, photo);
+    await sessions.replace('removed-on-server', {
+        ...user('alice'),
+        avatarUri: null,
+    });
+    assert.equal((await sessions.snapshot()).user?.avatarUri, null);
+});

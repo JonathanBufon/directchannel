@@ -16,6 +16,13 @@ const profileOf = (user: User) => ({
     username: user.username,
     email: user.email,
     isAdmin: user.is_admin,
+    ...(user.avatar_base64 !== undefined
+        ? {
+              avatarUri: user.avatar_base64
+                  ? `data:image/jpeg;base64,${user.avatar_base64}`
+                  : null,
+          }
+        : {}),
 });
 export async function cacheUser(
     user: User,

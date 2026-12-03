@@ -34,9 +34,11 @@ export function createSessionStore(persistence: Persistence) {
                     await persistence.writeProfile({
                         ...user,
                         avatarUri:
-                            previous?.id === user.id
-                                ? previous.avatarUri
-                                : null,
+                            user.avatarUri !== undefined
+                                ? user.avatarUri
+                                : previous?.id === user.id
+                                  ? previous.avatarUri
+                                  : null,
                     });
                     await persistence.writeToken(token);
                 } catch (error) {

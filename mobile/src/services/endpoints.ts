@@ -81,6 +81,7 @@ export function createEndpoints(request: ReturnType<typeof createApiClient>) {
                 authenticated: false,
             }),
         updateProfile: (body: {
+            avatar_base64?: string | null;
             name: string;
             username: string;
             email: string;

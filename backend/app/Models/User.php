@@ -24,7 +24,7 @@ final class User extends Authenticatable
         'notification_preview_enabled',
     ];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'avatar_base64'];
 
     protected function casts(): array
     {

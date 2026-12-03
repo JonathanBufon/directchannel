@@ -39,6 +39,7 @@ final class DeleteAccountAction
             $this->verifyPassword->execute($locked, $password, 'password');
             $this->revokeTokens->execute($locked);
             DB::table('password_reset_tokens')->where('email', $locked->email)->delete();
+            $locked->forceFill(['avatar_base64' => null])->save();
             $locked->delete();
         }, 3);
     }

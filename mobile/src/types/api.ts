@@ -5,6 +5,7 @@ export interface PublicUser {
     username: string;
 }
 export interface User extends PublicUser {
+    avatar_base64?: string | null;
     email: string;
     is_admin: boolean;
 }

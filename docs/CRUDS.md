@@ -8,7 +8,7 @@ Os seis módulos possuem criação, consulta, atualização e exclusão lógica,
 | Conversas | Nova conversa T05 | Lista T04 e conversa T06 | Nome personalizado em T04, visível somente para o próprio usuário | Arquivar e encerrar a própria participação |
 | Mensagens | Enviar em T06/T13 | Histórico e consulta individual | Editar o próprio texto, preservando a cifragem | Excluir a própria mensagem; histórico mostra um marcador |
 | Grupos | Criar T12 | Lista e informações T11/T14 | Nome, membros e responsáveis em T15 | Encerrar o grupo em T15, por um responsável |
-| Arquivos | Selecionar e enviar pelo chat | Abrir e baixar em T07/T07G | Renomear o próprio arquivo com metadados cifrados | Excluir o próprio anexo em T07/T07G |
+| Arquivos | Selecionar arquivos ou galeria pelo chat | Pré-visualizar imagens, abrir e baixar em T07/T07G | Renomear o próprio arquivo com metadados cifrados | Excluir o próprio anexo em T07/T07G |
 | Denúncias | Denunciar em T10 | A04/A05, somente administração | Concluir análise e registrar decisão em A05 | Arquivar em A05 |
 
 ## Contratos REST implementados
@@ -23,6 +23,10 @@ Os seis módulos possuem criação, consulta, atualização e exclusão lógica,
 | Denúncias | `POST /api/reports` | `GET /api/reports` e `/api/admin/reports` | `POST /api/admin/reports/{id}/conclude` | `DELETE /api/admin/reports/{id}` |
 
 ## Edição cifrada e conflitos
+
+`PATCH /api/me` aceita `avatar_base64`: JPEG em base64, sem prefixo de data URI, até 256 KB e 2048 pixels por lado; `null` remove a foto. O app normaliza a seleção da galeria/câmera para JPEG. A API recorta e comprime a imagem para uma miniatura de até 256 × 256 pixels e 48 KB antes de armazenar em `users.avatar_base64`. O campo retorna somente no recurso privado do usuário (cadastro, login e próprio perfil), sem aparecer nas buscas, contatos ou remetentes. A desativação da conta remove a foto.
+
+A prévia de anexos é uma ação explícita dentro do app. O arquivo continua cifrado na API e é decifrado em um diretório temporário no aparelho, removido ao fechar a prévia ou sair da tela. A renomeação usa o diálogo do app nas duas plataformas.
 
 PATCH de mensagem e de anexo recebe `encrypted_body` em base64 e `expected_revision`, a revisão lida pelo cliente. O nome do arquivo e seu tipo continuam dentro do envelope cifrado; o servidor não recebe nomes em texto puro. Cada alteração incrementa `revision`. Uma revisão antiga recebe HTTP 409 sem sobrescrever a alteração mais recente.
 
