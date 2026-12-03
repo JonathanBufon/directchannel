@@ -1,19 +1,18 @@
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/RegisterScreen.tsx
-import React, { useState, useRef } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { RootNavigationProp } from '../../types/navigation';
-import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
+import React, { useRef, useState } from 'react';
+import { StyleSheet } from 'react-native';
 import {
     RegisterForm,
     RegisterFormData,
 } from '../../components/organisms/RegisterForm';
-import { Label } from '../../components/atoms/Label';
-import { colors, spacing } from '../../theme';
+import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
 import { useScreenActivity } from '../../hooks/useScreenActivity';
 import { api } from '../../services/api';
-import { persistSession, deviceName } from '../../services/auth';
+import { deviceName, persistSession } from '../../services/auth';
 import { errorMessage } from '../../services/http';
+import { RootNavigationProp } from '../../types/navigation';
 
 export const RegisterScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -53,20 +52,12 @@ export const RegisterScreen: React.FC = () => {
     };
 
     const renderHeader = () => (
-        <View style={styles.header}>
-            <Pressable
-                disabled={isLoading}
-                onPress={() => navigation.goBack()}
-                style={styles.backButton}
-            >
-                <Label variant="title" style={styles.backIcon}>
-                    ‹
-                </Label>
-            </Pressable>
-            <Label variant="title" style={styles.title}>
-                Criar conta
-            </Label>
-        </View>
+        <ScreenHeader
+            title="Criar conta"
+            subtitle="Comece a conversar com privacidade."
+            onBack={() => navigation.goBack()}
+            backDisabled={isLoading}
+        />
     );
 
     return (
@@ -80,24 +71,4 @@ export const RegisterScreen: React.FC = () => {
     );
 };
 
-const styles = StyleSheet.create({
-    header: {
-        width: '100%',
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-    },
-    backButton: {
-        paddingRight: spacing.md,
-        paddingVertical: spacing.xs,
-    },
-    backIcon: {
-        color: colors.text,
-        fontSize: 28, // Ícone customizado levemente maior
-        lineHeight: 32,
-    },
-    title: {
-        fontWeight: '700',
-        color: colors.text,
-    },
-});
+const styles = StyleSheet.create({});

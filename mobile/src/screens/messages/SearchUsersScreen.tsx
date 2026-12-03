@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { RootNavigationProp } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
+import { useState } from 'react';
 import { Button } from '../../components/atoms/Button';
-import { UserSearch } from '../../components/molecules/UserSearch';
 import { ErrorMessage } from '../../components/molecules/ErrorMessage';
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
+import { UserSearch } from '../../components/molecules/UserSearch';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
 import type { PublicUser } from '../../types/api';
+import { RootNavigationProp } from '../../types/navigation';
 export const SearchUsersScreen = () => {
     const navigation = useNavigation<RootNavigationProp>();
     const [busy, setBusy] = useState(false),
@@ -31,11 +32,11 @@ export const SearchUsersScreen = () => {
         }
     };
     return (
-        <ScreenTemplate title="Nova conversa">
-            <Button
-                title="Voltar"
-                variant="secondary"
-                onPress={() => navigation.goBack()}
+        <ScreenTemplate>
+            <ScreenHeader
+                title="Buscar usuários"
+                subtitle="Encontre alguém para conversar"
+                onBack={() => navigation.goBack()}
             />
             <ErrorMessage message={error} />
             <UserSearch onSelect={select} />

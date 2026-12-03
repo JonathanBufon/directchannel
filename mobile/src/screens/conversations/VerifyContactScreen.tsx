@@ -1,17 +1,15 @@
-import React, { useCallback, useState } from 'react';
-import { View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as Crypto from 'expo-crypto';
+import { useCallback, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import {
-    RootNavigationProp,
-    VerifyContactRouteProp,
-} from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
-import { Label } from '../../components/atoms/Label';
+import { Avatar } from '../../components/atoms/Avatar';
 import { Button } from '../../components/atoms/Button';
-import { RemoteState } from '../../components/molecules/RemoteState';
+import { Label } from '../../components/atoms/Label';
 import { ErrorMessage } from '../../components/molecules/ErrorMessage';
+import { RemoteState } from '../../components/molecules/RemoteState';
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { useRemote } from '../../hooks/useRemote';
 import { api } from '../../services/api';
 import {
@@ -21,6 +19,11 @@ import {
     trustedKey,
 } from '../../services/crypto';
 import { errorMessage } from '../../services/http';
+import { colors, radii, spacing } from '../../theme';
+import {
+    RootNavigationProp,
+    VerifyContactRouteProp,
+} from '../../types/navigation';
 export const VerifyContactScreen = () => {
     const navigation = useNavigation<RootNavigationProp>(),
         { params } = useRoute<VerifyContactRouteProp>();
@@ -52,12 +55,20 @@ export const VerifyContactScreen = () => {
         }
     };
     return (
-        <ScreenTemplate title={`Verificar ${params.name}`}>
-            <Button
-                title="Voltar"
-                variant="secondary"
-                onPress={() => navigation.goBack()}
+        <ScreenTemplate>
+            <ScreenHeader
+                title="Verificar contato"
+                onBack={() => navigation.goBack()}
             />
+            <View style={styles.hero}>
+                <Avatar name={params.name} size={72} />
+                <Label variant="subtitle" style={styles.name}>
+                    {params.name}
+                </Label>
+                <Label variant="caption">
+                    Confirme a identidade do contato
+                </Label>
+            </View>
             <RemoteState {...remote} retry={remote.refresh} />
             {remote.data && (
                 <>
@@ -67,10 +78,10 @@ export const VerifyContactScreen = () => {
                             size={180}
                         />
                     </View>
-                    <Label>
+                    <Label selectable style={styles.fingerprint}>
                         {remote.data.code.match(/.{1,4}/g)?.join(' ')}
                     </Label>
-                    <Label variant="caption">
+                    <Label variant="caption" style={styles.instructions}>
                         Abra a verificação desta conversa nos dois aparelhos e
                         compare o código completo por um canal confiável.
                         Confirme apenas se os códigos forem iguais.
@@ -78,6 +89,7 @@ export const VerifyContactScreen = () => {
                     <ErrorMessage message={error} />
                     <Button
                         title="Comparei os códigos: são iguais"
+                        icon="shield"
                         isLoading={busy}
                         onPress={confirm}
                     />
@@ -86,3 +98,23 @@ export const VerifyContactScreen = () => {
         </ScreenTemplate>
     );
 };
+
+const styles = StyleSheet.create({
+    hero: { alignItems: 'center', gap: 6, paddingTop: spacing.md },
+    name: { marginTop: spacing.sm },
+    fingerprint: {
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+        fontSize: 17,
+        lineHeight: 30,
+        letterSpacing: 1,
+        color: colors.primary,
+        textAlign: 'center',
+        padding: 18,
+        backgroundColor: colors.surface,
+        borderRadius: radii.lg,
+        borderWidth: 1,
+        borderColor: colors.border,
+        textTransform: 'uppercase',
+    },
+    instructions: { marginVertical: spacing.md, lineHeight: 20 },
+});

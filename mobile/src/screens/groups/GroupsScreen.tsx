@@ -1,27 +1,37 @@
+import { IconButton } from '../../components/atoms/IconButton';
+import { SectionLabel } from '../../components/atoms/SectionLabel';
+import { EmptyState } from '../../components/molecules/EmptyState';
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
+import { SearchInput } from '../../components/molecules/SearchInput';
+import { SecurityNotice } from '../../components/molecules/SecurityNotice';
 // mobile/src/screens/groups/GroupsScreen.tsx
-import { api } from '../../services/api';
-import { useRemote } from '../../hooks/useRemote';
-import { RemoteState } from '../../components/molecules/RemoteState';
-import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, FlatList } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { RootNavigationProp } from '../../types/navigation';
+import React, { useCallback, useState } from 'react';
+import { FlatList, StyleSheet } from 'react-native';
+import { GroupData, GroupRow } from '../../components/molecules/GroupRow';
+import { RemoteState } from '../../components/molecules/RemoteState';
 import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
-import { Label } from '../../components/atoms/Label';
-import { Button } from '../../components/atoms/Button';
-import { GroupRow, GroupData } from '../../components/molecules/GroupRow';
 import { listVirtualizationConfig } from '../../constants/list';
-import { colors, spacing, radii } from '../../theme';
+import { useRemote } from '../../hooks/useRemote';
+import { api } from '../../services/api';
+import { RootNavigationProp } from '../../types/navigation';
 
 export const GroupsScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
+    const [query, setQuery] = useState('');
     const remote = useRemote(useCallback(() => api.groups(), []));
     const groups: GroupData[] =
-        remote.data?.data.map((g) => ({
-            id: String(g.id),
-            name: g.name,
-            memberCount: g.member_count,
-        })) ?? [];
+        remote.data?.data
+            .filter((g) =>
+                g.name
+                    .toLocaleLowerCase('pt-BR')
+                    .includes(query.trim().toLocaleLowerCase('pt-BR')),
+            )
+            .map((g) => ({
+                id: String(g.id),
+                name: g.name,
+                memberCount: g.member_count,
+            })) ?? [];
 
     const handleOpenGroup = useCallback(
         (group: GroupData) => {
@@ -45,24 +55,28 @@ export const GroupsScreen: React.FC = () => {
 
     return (
         <ScreenTemplate scrollable={false}>
-            {/* Título Oficial */}
-            <View style={styles.header}>
-                <Label variant="title" style={styles.headerTitle}>
-                    Grupos
-                </Label>
-                <Label variant="caption" style={styles.headerSubtitle}>
-                    As mensagens dos grupos também são protegidas de ponta a
-                    ponta
-                </Label>
-            </View>
-
-            <View style={styles.securityBadge}>
-                <Label variant="caption" style={styles.securityText}>
-                    🔒 Chaves de mensagem compartilhadas com os participantes
-                    ativos
-                </Label>
-            </View>
-
+            <ScreenHeader
+                title="Grupos"
+                subtitle="DirectChannel"
+                action={
+                    <IconButton
+                        icon="plus"
+                        label="Criar grupo"
+                        variant="primary"
+                        onPress={() => navigation.navigate('CreateGroup')}
+                    />
+                }
+            />
+            <SecurityNotice
+                title="Conversas em grupo, com privacidade"
+                description="As chaves das mensagens são compartilhadas com os participantes ativos."
+            />
+            <SearchInput
+                placeholder="Buscar grupos"
+                value={query}
+                onChangeText={setQuery}
+            />
+            <SectionLabel>Seus grupos</SectionLabel>
             <RemoteState {...remote} retry={remote.refresh} />
             {/* Lista de Grupos Virtualizada */}
             <FlatList
@@ -75,77 +89,28 @@ export const GroupsScreen: React.FC = () => {
                 onRefresh={remote.refresh}
                 ListEmptyComponent={
                     remote.loading || remote.error ? undefined : (
-                        <View style={styles.emptyContainer}>
-                            <Label variant="body" style={styles.emptyTitle}>
-                                Você não participa de nenhum grupo
-                            </Label>
-                            <Label
-                                variant="caption"
-                                style={styles.emptySubtitle}
-                            >
-                                Crie um novo grupo para trocar mensagens e
-                                arquivos criptografados.
-                            </Label>
-                        </View>
+                        <EmptyState
+                            icon="group"
+                            title={
+                                query
+                                    ? 'Nenhum grupo encontrado'
+                                    : 'Converse com o seu grupo'
+                            }
+                            description={
+                                query
+                                    ? 'Tente buscar por outro nome.'
+                                    : 'Crie um grupo para trocar mensagens e arquivos com privacidade.'
+                            }
+                        />
                     )
                 }
             />
-
-            {/* Botão de Criação de Grupo (T11 Wireframe) */}
-            <View style={styles.footerContainer}>
-                <Button
-                    title="Criar grupo"
-                    variant="primary"
-                    onPress={() => navigation.navigate('CreateGroup')}
-                    style={styles.createButton}
-                />
-            </View>
         </ScreenTemplate>
     );
 };
 
 const styles = StyleSheet.create({
-    header: {
-        marginBottom: spacing.md,
-    },
-    headerTitle: {
-        fontWeight: '700',
-        color: colors.text,
-    },
-    headerSubtitle: {
-        color: colors.textSecondary,
-        marginTop: spacing.xs,
-    },
-    securityBadge: {
-        backgroundColor: colors.protection,
-        padding: spacing.md,
-        borderRadius: radii.sm,
-        marginBottom: spacing.md,
-    },
-    securityText: {
-        color: colors.primary,
-        fontWeight: '600',
-        textAlign: 'center',
-    },
     listContent: {
         flexGrow: 1,
-    },
-    emptyContainer: {
-        paddingVertical: spacing.xl * 2,
-        alignItems: 'center',
-    },
-    emptyTitle: {
-        fontWeight: '600',
-        marginBottom: spacing.xs,
-    },
-    emptySubtitle: {
-        textAlign: 'center',
-        color: colors.textSecondary,
-    },
-    footerContainer: {
-        paddingVertical: spacing.md,
-    },
-    createButton: {
-        width: '100%',
     },
 });

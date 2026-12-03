@@ -1,13 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
 import type { Page, PublicUser } from '../../types/api';
-import { Input } from '../atoms/Input';
+import { Avatar } from '../atoms/Avatar';
 import { Button } from '../atoms/Button';
 import { Label } from '../atoms/Label';
 import { ApiRow } from './ApiRow';
 import { RemoteState } from './RemoteState';
+import { SearchInput } from './SearchInput';
 export function UserSearch({
     onSelect,
     selected = [],
@@ -56,7 +57,7 @@ export function UserSearch({
     }, [clean, page, retry]);
     return (
         <View style={{ gap: 8 }}>
-            <Input
+            <SearchInput
                 placeholder="Buscar nome ou @identificador"
                 value={search}
                 onChangeText={(value) => {
@@ -85,7 +86,9 @@ export function UserSearch({
                     .map((u) => (
                         <ApiRow
                             key={u.id}
-                            title={`${selected.includes(u.id) ? '✓ ' : ''}${u.name}`}
+                            title={u.name}
+                            leading={<Avatar name={u.name} size={42} />}
+                            selected={selected.includes(u.id)}
                             detail={`@${u.username}`}
                             onPress={() => onSelect(u)}
                         />

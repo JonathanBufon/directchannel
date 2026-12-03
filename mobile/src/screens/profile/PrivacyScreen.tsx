@@ -1,13 +1,17 @@
+import { Icon } from '../../components/atoms/Icon';
+import { SectionLabel } from '../../components/atoms/SectionLabel';
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
+import { SecurityNotice } from '../../components/molecules/SecurityNotice';
 // mobile/src/screens/profile/PrivacyScreen.tsx
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Pressable, Switch, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { RootNavigationProp } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Label } from '../../components/atoms/Label';
-import { colors, spacing, radii, dimensions } from '../../theme';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
+import { colors, dimensions, radii, spacing } from '../../theme';
+import { RootNavigationProp } from '../../types/navigation';
 
 export const PrivacyScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -54,26 +58,17 @@ export const PrivacyScreen: React.FC = () => {
     return (
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
-            <View style={styles.header}>
-                <Pressable
-                    onPress={() => navigation.goBack()}
-                    style={styles.backButton}
-                >
-                    <Label variant="title" style={styles.backIcon}>
-                        ‹
-                    </Label>
-                </Pressable>
-                <Label variant="title" style={styles.headerTitle}>
-                    Privacidade
-                </Label>
-            </View>
+            <ScreenHeader
+                title="Privacidade"
+                onBack={() => navigation.goBack()}
+            />
 
             {/* Indicador Permanente de Criptografia (RF26: Não pode ser desativada) */}
-            <View style={styles.encryptionCard}>
-                <Label variant="body" style={styles.encryptionText}>
-                    🔒 Criptografia: sempre ativa
-                </Label>
-            </View>
+            <SecurityNotice
+                title="Seu conteúdo, sob seu controle"
+                description="A criptografia está sempre ativa. Somente os participantes têm as chaves de leitura."
+            />
+            <SectionLabel>Preferências</SectionLabel>
 
             {/* Tabela de Preferências com Switches */}
             <View style={styles.preferencesCard}>
@@ -84,10 +79,11 @@ export const PrivacyScreen: React.FC = () => {
                             Prévia nas notificações
                         </Label>
                         <Label variant="caption" style={styles.switchSubtitle}>
-                            Oculta o remetente e o conteúdo na tela de bloqueio
+                            Exibe o remetente e o conteúdo na tela de bloqueio
                         </Label>
                     </View>
                     <Switch
+                        accessibilityLabel="Prévia nas notificações"
                         disabled={busy}
                         value={notificationPreview}
                         onValueChange={handleTogglePreview}
@@ -110,6 +106,7 @@ export const PrivacyScreen: React.FC = () => {
                         </Label>
                     </View>
                     <Switch
+                        accessibilityLabel="Confirmações de leitura"
                         disabled={busy}
                         value={readReceipts}
                         onValueChange={handleToggleReceipts}
@@ -134,9 +131,7 @@ export const PrivacyScreen: React.FC = () => {
                             Gerenciar pessoas impedidas de interagir
                         </Label>
                     </View>
-                    <Label variant="title" style={styles.chevron}>
-                        ›
-                    </Label>
+                    <Icon name="right" size={18} color={colors.textSecondary} />
                 </Pressable>
             </View>
 
@@ -152,38 +147,9 @@ export const PrivacyScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-    },
-    backButton: {
-        paddingRight: spacing.md,
-        paddingVertical: spacing.xs,
-    },
-    backIcon: {
-        color: colors.text,
-        fontSize: 28,
-        lineHeight: 32,
-    },
-    headerTitle: {
-        fontWeight: '700',
-        color: colors.text,
-    },
-    encryptionCard: {
-        backgroundColor: colors.protection,
-        padding: spacing.md,
-        borderRadius: radii.md,
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-    },
-    encryptionText: {
-        color: colors.primary,
-        fontWeight: '700',
-    },
     preferencesCard: {
         backgroundColor: colors.surface,
-        borderRadius: radii.md,
+        borderRadius: radii.lg,
         borderWidth: 1,
         borderColor: colors.border,
         marginBottom: spacing.lg,
@@ -212,10 +178,6 @@ const styles = StyleSheet.create({
     switchSubtitle: {
         color: colors.textSecondary,
         marginTop: 2,
-    },
-    chevron: {
-        color: colors.textSecondary,
-        fontSize: 22,
     },
     warningBox: {
         backgroundColor: colors.surface,
