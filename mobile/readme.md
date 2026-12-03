@@ -44,6 +44,8 @@ Use a porta `API_PORT` de `infra/.env` (por exemplo, `8020`). No aparelho físic
 
 ## Mensagens e arquivos cifrados
 
+O menu de anexos oferece **Arquivos**, **Galeria** e **Câmera**. A câmera pede permissão ao ser escolhida e captura fotos sem o recorte quadrado do avatar. Cancelar a captura não envia mensagem nem apaga o rascunho. A prévia tem área segura própria dentro do modal e um botão **Fechar prévia** abaixo da imagem, além da seta no cabeçalho e do botão Voltar do Android.
+
 `services/envelope.ts` usa as primitivas `box`, `secretbox` e assinaturas Ed25519 do TweetNaCl. `services/crypto.ts` fornece aleatoriedade nativa via Expo Crypto, mantém a chave privada no SecureStore por conta/API e publica somente a chave pública. Uma chave aleatória por mensagem cifra o conteúdo, e cada participante ativo recebe sua própria cópia cifrada dessa chave. O remetente assina o conteúdo cifrado e as chaves destinadas a cada participante. O servidor recebe apenas o envelope assinado em base64. A assinatura impede que outro participante reutilize a chave compartilhada para se passar pelo remetente.
 
 Anexos são cifrados antes do upload, com nome de transporte `encrypted.bin`. Nome original, tipo e chave do arquivo ficam dentro do envelope da mensagem. O download exige autenticação. A tela do arquivo oferece uma prévia de imagem dentro do app ou abertura em outro aplicativo. A prévia usa o mesmo componente no Android e no iOS, com área segura, carregamento e erro; HEIC/HEIF são convertidos localmente para um JPEG temporário, sem alterar o original cifrado. As cópias temporárias são removidas ao fechar a prévia, sair da tela ou concluir o compartilhamento; aplicativos externos podem conservar suas próprias cópias.

@@ -8,7 +8,15 @@
     "plugins": [
       "expo-status-bar",
       "expo-secure-store",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permita que o DirectChannel acesse suas fotos para enviar imagens e atualizar seu perfil.",
+          "cameraPermission": "Permita que o DirectChannel use a câmera para enviar fotos e atualizar seu perfil.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "extra": {
       "eas": {

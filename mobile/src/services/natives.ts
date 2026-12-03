@@ -156,7 +156,23 @@ export async function pickChatPhoto(): Promise<SelectedDocument | null> {
             ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
     });
     if (result.canceled || !result.assets?.length) return null;
-    const asset = result.assets[0];
+    return chatPhotoDocument(result.assets[0]);
+}
+
+export async function captureChatPhoto(): Promise<SelectedDocument | null> {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted)
+        throw new Error('Permissão de acesso à câmera negada.');
+    const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 1,
+    });
+    if (result.canceled || !result.assets?.length) return null;
+    return chatPhotoDocument(result.assets[0]);
+}
+
+function chatPhotoDocument(asset: ImagePicker.ImagePickerAsset): SelectedDocument {
     const name =
         asset.fileName ||
         decodeURIComponent(asset.uri.split('/').pop()?.split('?')[0] || 'foto');

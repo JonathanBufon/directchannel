@@ -6,8 +6,9 @@ import {
     StyleSheet,
     View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radii, spacing } from '../../theme';
+import { Button } from '../atoms/Button';
 import { ErrorMessage } from '../molecules/ErrorMessage';
 import { ScreenHeader } from '../molecules/ScreenHeader';
 
@@ -28,12 +29,13 @@ export function ImagePreviewModal({
             onRequestClose={onClose}
         >
             {uri && (
-                <PreviewContent
-                    key={uri}
-                    uri={uri}
-                    name={name}
-                    onClose={onClose}
-                />
+                <SafeAreaProvider key={uri}>
+                    <PreviewContent
+                        uri={uri}
+                        name={name}
+                        onClose={onClose}
+                    />
+                </SafeAreaProvider>
             )}
         </Modal>
     );
@@ -88,12 +90,20 @@ function PreviewContent({
                     <ErrorMessage message={error} />
                 </View>
             )}
+            <View style={styles.footer}>
+                <Button
+                    title="Fechar prévia"
+                    icon="close"
+                    onPress={onClose}
+                />
+            </View>
         </SafeAreaView>
     );
 }
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
-    header: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
+    header: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
+    footer: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
     image: {
         flex: 1,
         margin: spacing.md,

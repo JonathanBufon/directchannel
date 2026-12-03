@@ -29,7 +29,11 @@ import {
 import { createEndpoints } from '../../services/endpoints';
 import { formatBytes, uploadEncryptedFile } from '../../services/files';
 import { errorMessage } from '../../services/http';
-import { pickDocument, pickChatPhoto } from '../../services/natives';
+import {
+    captureChatPhoto,
+    pickDocument,
+    pickChatPhoto,
+} from '../../services/natives';
 import { useConversationRealtime } from '../../hooks/useConversationRealtime';
 import { useTypingPresence } from '../../hooks/useTypingPresence';
 import { colors, spacing } from '../../theme';
@@ -314,7 +318,7 @@ export function ConversationChat({
             }
         }
     };
-    const send = async (source?: 'gallery' | 'files') => {
+    const send = async (source?: 'gallery' | 'files' | 'camera') => {
         const activity = lifetime.current;
         if (
             !conversation ||
@@ -338,9 +342,11 @@ export function ConversationChat({
             const selected =
                 source === 'gallery'
                     ? await pickChatPhoto()
-                    : source === 'files'
-                      ? await pickDocument()
-                      : null;
+                    : source === 'camera'
+                      ? await captureChatPhoto()
+                      : source === 'files'
+                        ? await pickDocument()
+                        : null;
             if ((source && !selected) || !ticket.isCurrent()) return;
             await scope.assertCurrent();
             const current = await scope.api.conversation(conversation.id);
@@ -395,8 +401,9 @@ export function ConversationChat({
         const ticket = lifetime.current?.ticket;
         if (!ticket?.isCurrent() || sendLock.current) return;
         const source = await dialog.select('Enviar anexo', [
-            { value: 'gallery', label: 'Galeria' },
             { value: 'files', label: 'Arquivos' },
+            { value: 'gallery', label: 'Galeria' },
+            { value: 'camera', label: 'Câmera' },
         ]);
         if (source && ticket.isCurrent()) void send(source);
     };

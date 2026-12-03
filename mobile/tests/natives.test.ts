@@ -15,10 +15,26 @@ const source = ts.transpileModule(
         },
     },
 ).outputText;
-function loadNativePickers(canceled: boolean) {
+function loadNativePickers(canceled: boolean, cameraGranted = true) {
     const calls: string[] = [];
     const modules = {
         'expo-image-picker': {
+            requestCameraPermissionsAsync: async () => {
+                calls.push('camera permission');
+                return { granted: cameraGranted };
+            },
+            launchCameraAsync: async (options: any) => {
+                calls.push('camera');
+                assert.deepEqual(options.mediaTypes, ['images']);
+                assert.equal(options.allowsEditing, false);
+                assert.equal(options.quality, 1);
+                return {
+                    canceled,
+                    assets: canceled
+                        ? null
+                        : [{ uri: 'file:///cache/camera.jpg', fileSize: 456 }],
+                };
+            },
             UIImagePickerPreferredAssetRepresentationMode: {
                 Current: 'current',
             },
@@ -89,8 +105,24 @@ test('document selection keeps the file picker separate from the photo library',
     assert.equal((await natives.pickDocument())?.name, 'document.pdf');
     assert.deepEqual(calls, ['files']);
 });
-test('canceling either native picker does not produce an attachment', async () => {
+test('chat camera requests permission and returns photo metadata without avatar cropping', async () => {
+    const { natives, calls } = loadNativePickers(false);
+    assert.deepEqual(await natives.captureChatPhoto(), {
+        uri: 'file:///cache/camera.jpg',
+        name: 'camera.jpg',
+        mimeType: 'image/jpeg',
+        size: 456,
+    });
+    assert.deepEqual(calls, ['camera permission', 'camera']);
+});
+test('denied camera permission does not launch the camera', async () => {
+    const { natives, calls } = loadNativePickers(false, false);
+    await assert.rejects(natives.captureChatPhoto(), /Permissão.*câmera negada/);
+    assert.deepEqual(calls, ['camera permission']);
+});
+test('canceling any native picker does not produce an attachment', async () => {
     const { natives } = loadNativePickers(true);
     assert.equal(await natives.pickChatPhoto(), null);
     assert.equal(await natives.pickDocument(), null);
+    assert.equal(await natives.captureChatPhoto(), null);
 });

@@ -8,7 +8,7 @@ Os seis módulos possuem criação, consulta, atualização e exclusão lógica,
 | Conversas | Nova conversa T05 | Lista T04 e conversa T06 | Nome personalizado em T04, visível somente para o próprio usuário | Arquivar e encerrar a própria participação |
 | Mensagens | Enviar em T06/T13 | Histórico e consulta individual | Editar o próprio texto, preservando a cifragem | Excluir a própria mensagem; histórico mostra um marcador |
 | Grupos | Criar T12 | Lista e informações T11/T14 | Nome, membros e responsáveis em T15 | Encerrar o grupo em T15, por um responsável |
-| Arquivos | Selecionar arquivos ou galeria pelo chat | Pré-visualizar imagens, abrir e baixar em T07/T07G | Renomear o próprio arquivo com metadados cifrados | Excluir o próprio anexo em T07/T07G |
+| Arquivos | Selecionar arquivos, galeria ou câmera pelo chat | Pré-visualizar imagens, abrir e baixar em T07/T07G | Renomear o próprio arquivo com metadados cifrados | Excluir o próprio anexo em T07/T07G |
 | Denúncias | Denunciar em T10 | A04/A05, somente administração | Concluir análise e registrar decisão em A05 | Arquivar em A05 |
 
 ## Contratos REST implementados
