@@ -12,6 +12,10 @@ import {
     openMessage,
     sealMessage,
 } from '../src/services/envelope';
+import {
+    connectConversationRealtime,
+    type RealtimeConfiguration,
+} from '../src/services/realtime';
 import { departGroup } from '../src/services/groups';
 import type { Message } from '../src/types/api';
 
@@ -155,6 +159,27 @@ test(
                     );
                 },
             );
+            await t.test(
+                'typing is visible to peers, excludes the sender and stops explicitly',
+                async () => {
+                    await alice.api.setTyping(conversationId, true);
+                    assert.deepEqual(
+                        await alice.api.typing(conversationId),
+                        [],
+                    );
+                    const typing = await bob.api.typing(conversationId);
+                    assert.deepEqual(
+                        typing.map((person) => person.id),
+                        [users[0].id],
+                    );
+                    await assert.rejects(
+                        charlie.api.typing(conversationId),
+                        forbidden(404),
+                    );
+                    await alice.api.setTyping(conversationId, false);
+                    assert.deepEqual(await bob.api.typing(conversationId), []);
+                },
+            );
             const recipients = () =>
                 Object.fromEntries(
                     users
@@ -164,6 +189,115 @@ test(
                             clients[i].identity.publicKey,
                         ]),
                 );
+            await t.test(
+                'real Reverb private subscription receives create, edit and delete invalidations',
+                { skip: process.env.DIRECTCHANNEL_TEST_WEBSOCKETS !== '1' },
+                async () => {
+                    const direct = await alice.api.createConversation(
+                        users[2].id,
+                    );
+                    const keys = {
+                        [String(users[0].id)]: alice.identity.publicKey,
+                        [String(users[2].id)]: charlie.identity.publicKey,
+                    };
+                    let listener: (() => void) | undefined;
+                    const timers = new Set<ReturnType<typeof setTimeout>>();
+                    const next = () =>
+                        new Promise<void>((resolve, reject) => {
+                            const timer = setTimeout(() => {
+                                timers.delete(timer);
+                                reject(
+                                    new Error(
+                                        'WebSocket invalidation timed out',
+                                    ),
+                                );
+                            }, 10000);
+                            timers.add(timer);
+                            listener = () => {
+                                clearTimeout(timer);
+                                timers.delete(timer);
+                                listener = undefined;
+                                resolve();
+                            };
+                        });
+                    const ready = next();
+                    const disconnect = connectConversationRealtime({
+                        conversationId: direct.id,
+                        configuration: async (signal) => {
+                            const response = await charlie.request<{
+                                data: RealtimeConfiguration;
+                            }>(`/conversations/${direct.id}/realtime`, {
+                                signal,
+                            });
+                            assert.equal(response.data.enabled, true);
+                            assert.equal(
+                                new URL(response.data.url!).hostname,
+                                '127.0.0.1',
+                            );
+                            return response.data;
+                        },
+                        authorize: (socketId, channel, signal) =>
+                            charlie.request('/broadcasting/auth', {
+                                method: 'POST',
+                                body: {
+                                    socket_id: socketId,
+                                    channel_name: channel,
+                                },
+                                signal,
+                            }),
+                        assertCurrent: async () => {},
+                        onChanged: () => listener?.(),
+                    });
+                    try {
+                        await ready;
+                        let changed = next();
+                        let message = await alice.api.sendMessage(
+                            direct.id,
+                            sealMessage(
+                                { text: 'WS create' },
+                                direct.id,
+                                users[0].id,
+                                alice.identity,
+                                keys,
+                            ),
+                        );
+                        await changed;
+                        assert.equal(
+                            (await charlie.api.messages(direct.id)).data[0].id,
+                            message.id,
+                        );
+                        changed = next();
+                        message = await alice.api.editMessage(
+                            message.id,
+                            sealMessage(
+                                { text: 'WS edit' },
+                                direct.id,
+                                users[0].id,
+                                alice.identity,
+                                keys,
+                            ),
+                            message.revision ?? 1,
+                        );
+                        await changed;
+                        assert.equal(
+                            (await charlie.api.message(message.id)).revision,
+                            message.revision,
+                        );
+                        changed = next();
+                        await alice.api.deleteMessage(
+                            message.id,
+                            message.revision ?? 1,
+                        );
+                        await changed;
+                        assert.ok(
+                            (await charlie.api.message(message.id)).deleted_at,
+                        );
+                    } finally {
+                        disconnect();
+                        timers.forEach(clearTimeout);
+                    }
+                },
+            );
             await t.test(
                 'encrypted Unicode message, receipt and encrypted attachment download',
                 async () => {

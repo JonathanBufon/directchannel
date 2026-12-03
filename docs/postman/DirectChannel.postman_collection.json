@@ -124,6 +124,21 @@
       "key": "messageRevision",
       "value": "1",
       "type": "string"
+    },
+    {
+      "key": "socketId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "realtimeChannel",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "realtimeUrl",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -1357,6 +1372,100 @@
                 "exec": [
                   "pm.test(\"Status esperado: 200\", function () { pm.response.to.have.status(200); });",
                   "pm.execution.setNextRequest(\"e7f088bf-766d-5563-81ca-c65d38c0f855\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f451d9c8-9c4e-5d23-9723-cf6593343603",
+          "name": "Consultar quem está digitando",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/conversations/{{conversationId}}/typing",
+            "description": "Somente participantes ativos; estado expira em sete segundos sem renovação. Para encerrar, envie is_typing false."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status esperado\", function () { pm.response.to.have.status(200); });",
+                  "pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "c9e56170-0370-5b14-aef9-d880bc11a9e8",
+          "name": "Verificar rota de digitação",
+          "request": {
+            "method": "HEAD",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/conversations/{{conversationId}}/typing",
+            "description": "Somente participantes ativos; estado expira em sete segundos sem renovação. Para encerrar, envie is_typing false."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status esperado\", function () { pm.response.to.have.status(200); });",
+                  "pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "67a914ba-36e7-50d5-a1e4-4ffcf40f0a7f",
+          "name": "Atualizar indicador de digitação",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/conversations/{{conversationId}}/typing",
+            "description": "Somente participantes ativos; estado expira em sete segundos sem renovação. Para encerrar, envie is_typing false.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_typing\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status esperado\", function () { pm.response.to.have.status(204); });",
+                  "pm.execution.setNextRequest(null);"
                 ]
               }
             }
@@ -3156,6 +3265,155 @@
           }
         ]
       }
+    },
+    {
+      "name": "Tempo real",
+      "item": [
+        {
+          "id": "dfb92ca7-abe4-5412-92fd-d25a89c7321e",
+          "name": "Configuração de tempo real",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/conversations/{{conversationId}}/realtime",
+            "description": "Execute com uma conversa ativa. O socket_id vem da conexão WebSocket aberta; realtimeChannel vem da configuração da própria sessão."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) { const data = pm.response.json().data; pm.collectionVariables.set(\"realtimeChannel\", data.channel || \"\"); pm.collectionVariables.set(\"realtimeUrl\", data.url || \"\"); }",
+                  "pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f784cba0-372d-5f73-b4ea-563fc96cbfd2",
+          "name": "Verificar configuração de tempo real",
+          "request": {
+            "method": "HEAD",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/conversations/{{conversationId}}/realtime",
+            "description": "Execute com uma conversa ativa. O socket_id vem da conexão WebSocket aberta; realtimeChannel vem da configuração da própria sessão."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e0904b89-7adf-5a88-aaec-95771f52920b",
+          "name": "Autorizar canal privado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/broadcasting/auth",
+            "description": "Execute com uma conversa ativa. O socket_id vem da conexão WebSocket aberta; realtimeChannel vem da configuração da própria sessão.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"socket_id\": \"{{socketId}}\",\n  \"channel_name\": \"{{realtimeChannel}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "c30cc40a-ab69-5766-af3f-52a36866c119",
+          "name": "Autorizar canal privado por query",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/broadcasting/auth?socket_id={{socketId}}&channel_name={{realtimeChannel}}",
+            "description": "Execute com uma conversa ativa. O socket_id vem da conexão WebSocket aberta; realtimeChannel vem da configuração da própria sessão."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "22db9143-feb0-5b43-8f12-3808c46010f0",
+          "name": "Verificar autorização por query",
+          "request": {
+            "method": "HEAD",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/broadcasting/auth?socket_id={{socketId}}&channel_name={{realtimeChannel}}",
+            "description": "Execute com uma conversa ativa. O socket_id vem da conexão WebSocket aberta; realtimeChannel vem da configuração da própria sessão."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

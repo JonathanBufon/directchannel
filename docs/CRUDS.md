@@ -37,3 +37,7 @@ PATCH de conversa recebe `alias` (até 100 caracteres, ou `null` para restaurar 
 Somente o autor pode editar/excluir mensagens e anexos, e precisa continuar autorizado a visualizar a mensagem. Participantes comuns não podem alterar conteúdo alheio. Administradores não recebem acesso especial a conversas, mensagens ou anexos. Bloquear um contato também impede editar mensagens privadas como forma de contornar o bloqueio; excluir o próprio conteúdo continua permitido.
 
 Desativar a própria conta exige senha atual. Responsáveis por grupos devem transferir a responsabilidade quando necessário. Encerrar grupos exige ser responsável. Consultar, concluir e arquivar denúncias na administração exige autorização administrativa.
+
+## Indicador de digitação
+
+`POST /api/conversations/{id}/typing` recebe somente `is_typing` booleano e retorna 204. `GET` na mesma rota retorna os participantes ativos que estão digitando, sem incluir o próprio usuário. O estado expira em sete segundos sem renovação, não cria mensagens e não recebe o texto do rascunho. Participantes que saíram e contatos bloqueados em conversas diretas não têm acesso ao indicador. O mobile renova durante a digitação, limpa após uma pausa, envio ou saída da tela e consulta a atividade dos demais enquanto a conversa está aberta.

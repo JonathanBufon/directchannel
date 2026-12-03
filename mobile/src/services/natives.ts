@@ -146,6 +146,40 @@ export interface SelectedDocument {
     mimeType?: string;
 }
 
+/** Selects a chat photo without the profile avatar's square crop or recompression. */
+export async function pickChatPhoto(): Promise<SelectedDocument | null> {
+    const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 1,
+        preferredAssetRepresentationMode:
+            ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
+    });
+    if (result.canceled || !result.assets?.length) return null;
+    const asset = result.assets[0];
+    const name =
+        asset.fileName ||
+        decodeURIComponent(asset.uri.split('/').pop()?.split('?')[0] || 'foto');
+    const extension = name.split('.').pop()?.toLowerCase();
+    const types: Record<string, string> = {
+        heic: 'image/heic',
+        heif: 'image/heif',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        png: 'image/png',
+        webp: 'image/webp',
+    };
+    return {
+        uri: asset.uri,
+        name,
+        size: asset.fileSize,
+        mimeType:
+            asset.mimeType ||
+            types[extension ?? ''] ||
+            'application/octet-stream',
+    };
+}
+
 /**
  * Abre o gerenciador de arquivos nativo do aparelho para seleção de documentos.
  * Retorna os metadados do arquivo ou null caso o usuário cancele.

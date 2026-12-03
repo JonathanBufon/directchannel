@@ -87,3 +87,8 @@ export interface MessageContent {
     text?: string;
     file?: FileMetadata;
 }
+
+export interface TypingParticipant {
+    id: Id;
+    name: string;
+}

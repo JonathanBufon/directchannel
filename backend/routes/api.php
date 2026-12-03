@@ -21,3 +21,5 @@ require __DIR__.'/api/groups.php';
 require __DIR__.'/api/files.php';
 require __DIR__.'/api/reports.php';
 require __DIR__.'/api/admin.php';
+
+require __DIR__.'/api/realtime.php';

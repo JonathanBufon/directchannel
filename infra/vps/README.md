@@ -67,6 +67,8 @@ Abra `http://localhost:8026` no notebook para consultar o código de recuperaç�
 - Deploy: `php artisan migrate --force`, depois verificação das migrations.
 - Fila: síncrona; e-mails SMTP vão ao Mailpit. Não precisa de Redis nem worker.
 - Scheduler: `php artisan schedule:work` no mesmo código da API.
+- Reverb: `php artisan reverb:start`, porta 8080 somente nas redes Docker e via
+  Traefik em `/app/` no domínio da API; nenhuma porta extra é publicada no host.
 
 ## Validação e rollback
 
@@ -80,7 +82,7 @@ curl -i -H 'Accept: application/json' https://api-directchannel.jonathanbufon.te
 # /up deve responder 200 e /api/me, sem autenticação, 401 com JSON.
 ```
 
-Risco médio: adiciona quatro containers e volumes isolados, e executa migrations
+Risco médio: adiciona cinco containers e volumes isolados, e executa migrations
 no banco exclusivo do DirectChannel. Nenhum banco existente deve ser reiniciado.
 O script gera um dump pré-migration em `backups/directchannel/` quando o banco já
 está rodando. Antes de atualizações com dados, guarde também cópia do storage.
@@ -105,3 +107,27 @@ mensagens/anexos e não são opções de rollback após usar essas operações. 
 caso, desative apenas a API/scheduler com o comando acima e publique uma correção
 para frente. Desfazer a nova migração também elimina nomes personalizados,
 revisões e marcadores de exclusão.
+
+## Mensagens em tempo real
+
+O serviço `directchannel-reverb` usa a mesma imagem da API. O deploy manual gera
+`REVERB_APP_ID`, `REVERB_APP_KEY` e `REVERB_APP_SECRET` apenas quando ausentes e
+preserva os valores existentes. A API publica pelo endereço interno
+`http://directchannel-reverb:8080`; o app recebe somente a URL pública de
+WebSocket e o nome de seu canal após autenticação. O endpoint HTTP `/apps/...`
+de publicação do Reverb não é exposto pelo router público.
+
+`GET /api/conversations/{id}/realtime` fornece a configuração;
+`POST /api/broadcasting/auth` autentica a inscrição com o mesmo Bearer usado no
+restante da API. Cada canal pertence a uma conversa, participação e token. Após
+o commit de uma mensagem ou mutação, a audiência é recalculada com participações,
+tokens e concessões de acesso ativos. O evento contém apenas IDs e revisão,
+sem texto ou envelope cifrado. Edições e exclusões de anexos também invalidam o
+histórico pelo evento de mensagem.
+
+O chat mantém consulta periódica como fallback e reconcilia o histórico ao
+reconectar. Falhas no Reverb não desfazem mensagens já confirmadas na API. Para
+desativar o recurso, o operador pode definir `BROADCAST_CONNECTION=null` no
+ambiente da API, recriá-la e parar somente `directchannel-reverb`; não é
+necessário alterar banco ou volumes. Continuam valendo as restrições de rollback
+das imagens anteriores aos CRUDs completos.

@@ -16,6 +16,7 @@ export type DialogRequest = {
     message?: string;
     buttons: DialogButton[];
     input?: DialogInput;
+    afterDismiss?: () => void;
 };
 
 // One queue keeps nested error/confirmation dialogs from replacing each other.
@@ -24,9 +25,11 @@ export function createDialogStore() {
     let state: {
         queue: DialogRequest[];
         busy: boolean;
+        awaitingDismissal: boolean;
         selected?: number;
         error?: string;
-    } = { queue: [], busy: false };
+    } = { queue: [], busy: false, awaitingDismissal: false };
+    const dismissed: (() => void)[] = [];
     const listeners = new Set<() => void>();
     const update = (next: typeof state) => {
         state = next;
@@ -45,7 +48,12 @@ export function createDialogStore() {
         update({ ...state, busy: true, selected: index, error: undefined });
         try {
             await button.onPress?.(value);
+            if (current.afterDismiss) dismissed.push(current.afterDismiss);
             update({
+                ...state,
+                awaitingDismissal: dismissed.length > 0,
+                selected: undefined,
+                error: undefined,
                 queue: state.queue.filter((item) => item.id !== current.id),
                 busy: false,
             });
@@ -94,6 +102,32 @@ export function createDialogStore() {
                 ],
             });
         },
+        select: <T extends string>(
+            title: string,
+            choices: { value: T; label: string }[],
+        ): Promise<T | undefined> =>
+            new Promise((resolve) => {
+                let selected: T | undefined;
+                enqueue({
+                    title,
+                    buttons: [
+                        ...choices.map((choice) => ({
+                            text: choice.label,
+                            onPress: () => {
+                                selected = choice.value;
+                            },
+                        })),
+                        { text: 'Cancelar', style: 'cancel' },
+                    ],
+                    afterDismiss: () => resolve(selected),
+                });
+            }),
+        didDismiss: () => {
+            if (state.queue.length || !state.awaitingDismissal) return;
+            const callbacks = dismissed.splice(0);
+            update({ ...state, awaitingDismissal: false });
+            callbacks.forEach((callback) => callback());
+        },
         choose,
         dismiss: () => {
             if (state.busy) return;
@@ -103,7 +137,13 @@ export function createDialogStore() {
                 (button) => button.style === 'cancel',
             );
             if (cancel >= 0) void choose(cancel);
-            else update({ queue: state.queue.slice(1), busy: false });
+            else
+                update({
+                    ...state,
+                    queue: state.queue.slice(1),
+                    busy: false,
+                    error: undefined,
+                });
         },
     };
 }

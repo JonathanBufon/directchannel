@@ -10,6 +10,7 @@ import type {
     PublicUser,
     Report,
     User,
+    TypingParticipant,
 } from '../types/api';
 
 export function createEndpoints(request: ReturnType<typeof createApiClient>) {
@@ -204,6 +205,15 @@ export function createEndpoints(request: ReturnType<typeof createApiClient>) {
                 throw error;
             }
         },
+        typing: (conversationId: number, signal?: AbortSignal) =>
+            data<TypingParticipant[]>(
+                request(`/conversations/${conversationId}/typing`, { signal }),
+            ),
+        setTyping: (conversationId: number, isTyping: boolean) =>
+            request<void>(`/conversations/${conversationId}/typing`, {
+                method: 'POST',
+                body: { is_typing: isTyping },
+            }),
         publishKey: (public_payload: string) =>
             post<PublicKey>('/me/keys', { public_payload }),
         upload: (id: number, body: FormData) =>

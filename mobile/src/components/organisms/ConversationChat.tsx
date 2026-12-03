@@ -29,7 +29,9 @@ import {
 import { createEndpoints } from '../../services/endpoints';
 import { formatBytes, uploadEncryptedFile } from '../../services/files';
 import { errorMessage } from '../../services/http';
-import { pickDocument } from '../../services/natives';
+import { pickDocument, pickChatPhoto } from '../../services/natives';
+import { useConversationRealtime } from '../../hooks/useConversationRealtime';
+import { useTypingPresence } from '../../hooks/useTypingPresence';
 import { colors, spacing } from '../../theme';
 import type { Conversation, FileMetadata, Message } from '../../types/api';
 import { RootNavigationProp } from '../../types/navigation';
@@ -65,6 +67,16 @@ export function ConversationChat({
     const insets = useSafeAreaInsets();
     const [conversation, setConversation] = useState<Conversation>(),
         [messages, setMessages] = useState<DisplayMessage[]>([]);
+    const typing = useTypingPresence(conversation?.id);
+    const realtimeRefresh = useRef<(() => Promise<void>) | undefined>(
+        undefined,
+    );
+    useConversationRealtime(
+        conversation?.id,
+        useCallback(() => {
+            void realtimeRefresh.current?.();
+        }, []),
+    );
     const [text, setText] = useState(''),
         [loading, setLoading] = useState(true),
         [sending, setSending] = useState(false),
@@ -197,15 +209,19 @@ export function ConversationChat({
             setSending(false);
             setOlder(false);
             let polling = false;
+            let refreshAgain = false;
 
             const refresh = async () => {
                 if (
                     !ticket.isCurrent() ||
-                    polling ||
                     AppState.currentState === 'background' ||
                     AppState.currentState === 'inactive'
                 )
                     return;
+                if (polling) {
+                    refreshAgain = true;
+                    return;
+                }
                 polling = true;
                 try {
                     const scope = await scoped;
@@ -237,8 +253,13 @@ export function ConversationChat({
                 } finally {
                     polling = false;
                     if (ticket.isCurrent()) setLoading(false);
+                    if (refreshAgain && ticket.isCurrent()) {
+                        refreshAgain = false;
+                        void refresh();
+                    }
                 }
             };
+            realtimeRefresh.current = refresh;
             void refresh();
             const timer = setInterval(refresh, 4000);
             const subscription = AppState.addEventListener(
@@ -248,6 +269,8 @@ export function ConversationChat({
                 },
             );
             return () => {
+                if (realtimeRefresh.current === refresh)
+                    realtimeRefresh.current = undefined;
                 ticket.cancel();
                 clearInterval(timer);
                 subscription.remove();
@@ -291,12 +314,12 @@ export function ConversationChat({
             }
         }
     };
-    const send = async (withFile = false) => {
+    const send = async (source?: 'gallery' | 'files') => {
         const activity = lifetime.current;
         if (
             !conversation ||
             sendLock.current ||
-            (!withFile && !text.trim()) ||
+            (!source && !text.trim()) ||
             !activity?.ticket.isCurrent()
         )
             return;
@@ -304,6 +327,7 @@ export function ConversationChat({
             operation = Symbol(),
             draft = text.trim();
         sendLock.current = operation;
+        typing.stop();
         setSending(true);
         setError(null);
         let file: FileMetadata | undefined,
@@ -311,8 +335,13 @@ export function ConversationChat({
         let scope: ApiScope | undefined;
         try {
             scope = await activity.scope;
-            const selected = withFile ? await pickDocument() : null;
-            if ((withFile && !selected) || !ticket.isCurrent()) return;
+            const selected =
+                source === 'gallery'
+                    ? await pickChatPhoto()
+                    : source === 'files'
+                      ? await pickDocument()
+                      : null;
+            if ((source && !selected) || !ticket.isCurrent()) return;
             await scope.assertCurrent();
             const current = await scope.api.conversation(conversation.id);
             if (!current.group && current.participants.length === 0)
@@ -362,6 +391,15 @@ export function ConversationChat({
             }
         }
     };
+    const attach = async () => {
+        const ticket = lifetime.current?.ticket;
+        if (!ticket?.isCurrent() || sendLock.current) return;
+        const source = await dialog.select('Enviar anexo', [
+            { value: 'gallery', label: 'Galeria' },
+            { value: 'files', label: 'Arquivos' },
+        ]);
+        if (source && ticket.isCurrent()) void send(source);
+    };
     const edit = async () => {
         const activity = lifetime.current;
         if (!editing || mutating || !activity?.ticket.isCurrent()) return;
@@ -381,7 +419,10 @@ export function ConversationChat({
                 editing.source.revision ?? 1,
             );
             await accept([updated], scope, activity.ticket);
-            if (activity.ticket.isCurrent()) setEditing(undefined);
+            if (activity.ticket.isCurrent()) {
+                setEditing(undefined);
+                typing.stop();
+            }
         } catch (err) {
             if (activity.ticket.isCurrent()) setError(errorMessage(err));
         } finally {
@@ -423,6 +464,13 @@ export function ConversationChat({
                 },
             ],
         );
+    const typingText = !typing.participants.length
+        ? undefined
+        : !conversation?.group
+          ? 'digitando...'
+          : typing.participants.length === 1
+            ? `${typing.participants[0].name} digitando...`
+            : `${typing.participants[0].name} e mais ${typing.participants.length - 1} pessoa(s) digitando...`;
     const messageOptions = (item: DisplayMessage) => {
         if (mutating) return;
         dialog.alert(
@@ -494,10 +542,19 @@ export function ConversationChat({
                             >
                                 {displayTitle}
                             </Label>
-                            <Label variant="caption">
-                                {conversation?.group
-                                    ? 'Grupo privado'
-                                    : 'Conversa privada'}
+                            <Label
+                                variant="caption"
+                                accessibilityLiveRegion="polite"
+                                style={
+                                    typingText
+                                        ? { color: colors.primary }
+                                        : undefined
+                                }
+                            >
+                                {typingText ??
+                                    (conversation?.group
+                                        ? 'Grupo privado'
+                                        : 'Conversa privada')}
                             </Label>
                         </View>
                         <Icon
@@ -624,7 +681,11 @@ export function ConversationChat({
                             accessibilityLabel="Editar mensagem"
                             multiline
                             value={editText}
-                            onChangeText={setEditText}
+                            onChangeText={(value) => {
+                                setEditText(value);
+                                typing.changed(value);
+                            }}
+                            onBlur={typing.stop}
                             editable={!mutating}
                         />
                         <View style={styles.editorActions}>
@@ -641,7 +702,10 @@ export function ConversationChat({
                                 title="Cancelar edição"
                                 variant="secondary"
                                 disabled={mutating}
-                                onPress={() => setEditing(undefined)}
+                                onPress={() => {
+                                    setEditing(undefined);
+                                    typing.stop();
+                                }}
                             />
                         </View>
                     </View>
@@ -656,14 +720,18 @@ export function ConversationChat({
                         icon="plus"
                         label="Anexar arquivo"
                         disabled={!conversation || loading || sending}
-                        onPress={() => send(true)}
+                        onPress={attach}
                     />
                     <Input
                         accessibilityLabel="Mensagem"
                         placeholder="Escreva uma mensagem"
                         multiline
                         value={text}
-                        onChangeText={setText}
+                        onChangeText={(value) => {
+                            setText(value);
+                            typing.changed(value);
+                        }}
+                        onBlur={typing.stop}
                         editable={!sending}
                         style={styles.composerInput}
                     />

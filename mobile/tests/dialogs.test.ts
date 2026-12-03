@@ -78,3 +78,34 @@ test('failed prompts keep the input available for correction and retry', async (
     assert.deepEqual(values, ['Nome privado', 'Nome corrigido']);
     assert.equal(store.getSnapshot().queue.length, 0);
 });
+
+test('native picker selection waits until the app dialog has actually dismissed', async () => {
+    const store = createDialogStore();
+    let selected: string | undefined;
+    const result = store
+        .select('Enviar anexo', [
+            { value: 'gallery', label: 'Galeria' },
+            { value: 'files', label: 'Arquivos' },
+        ])
+        .then((value) => {
+            selected = value;
+        });
+    await store.choose(0);
+    assert.equal(store.getSnapshot().queue.length, 0);
+    assert.equal(selected, undefined);
+    store.didDismiss();
+    await result;
+    assert.equal(selected, 'gallery');
+    store.didDismiss();
+    assert.equal(selected, 'gallery');
+});
+test('canceling the attachment menu resolves without opening a native picker', async () => {
+    const store = createDialogStore();
+    const result = store.select('Enviar anexo', [
+        { value: 'gallery', label: 'Galeria' },
+    ]);
+    store.dismiss();
+    await Promise.resolve();
+    store.didDismiss();
+    assert.equal(await result, undefined);
+});

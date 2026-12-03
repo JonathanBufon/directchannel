@@ -1,6 +1,7 @@
 import {
     createContext,
     useContext,
+    useEffect,
     useState,
     useSyncExternalStore,
     type ReactNode,
@@ -36,13 +37,25 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     const [store] = useState(createDialogStore);
     const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
     const current = state.queue[0];
+    useEffect(() => {
+        // iOS must finish dismissing its view controller before a native picker can open.
+        if (Platform.OS === 'ios' || current || !state.awaitingDismissal)
+            return;
+        const frame = requestAnimationFrame(store.didDismiss);
+        return () => cancelAnimationFrame(frame);
+    }, [current, state.awaitingDismissal, store]);
     return (
         <Context.Provider value={store}>
             {children}
             <Modal
                 transparent
                 visible={!!current}
-                animationType="fade"
+                animationType={
+                    current?.afterDismiss || state.awaitingDismissal
+                        ? 'none'
+                        : 'fade'
+                }
+                onDismiss={store.didDismiss}
                 presentationStyle="overFullScreen"
                 onShow={() => Keyboard.dismiss()}
                 onRequestClose={store.dismiss}
