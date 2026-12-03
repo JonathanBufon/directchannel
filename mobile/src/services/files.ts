@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as Crypto from 'expo-crypto';
@@ -36,11 +37,7 @@ export async function uploadEncryptedFile(
             { encoding: FileSystem.EncodingType.Base64 },
         );
         const body = new FormData();
-        body.append('file', {
-            uri,
-            name: 'encrypted.bin',
-            type: 'application/octet-stream',
-        } as unknown as Blob);
+        body.append('file', new File(uri));
         await scope.assertCurrent();
         const upload = await scope.api.upload(conversationId, body);
         return {

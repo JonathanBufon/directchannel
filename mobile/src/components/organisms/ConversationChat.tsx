@@ -1,8 +1,8 @@
+import { useDialog } from './DialogProvider';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import {
     ActivityIndicator,
-    Alert,
     AppState,
     FlatList,
     KeyboardAvoidingView,
@@ -60,6 +60,7 @@ export function ConversationChat({
     resolve: (api: ReturnType<typeof createEndpoints>) => Promise<Conversation>;
     onInfo: () => void;
 }) {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
     const insets = useSafeAreaInsets();
     const [conversation, setConversation] = useState<Conversation>(),
@@ -388,7 +389,7 @@ export function ConversationChat({
         }
     };
     const remove = (item: DisplayMessage) =>
-        Alert.alert(
+        dialog.alert(
             'Excluir mensagem?',
             'A mensagem e seus anexos ficarão indisponíveis para os participantes.',
             [
@@ -422,6 +423,37 @@ export function ConversationChat({
                 },
             ],
         );
+    const messageOptions = (item: DisplayMessage) => {
+        if (mutating) return;
+        dialog.alert(
+            'Opções da mensagem',
+            'Escolha uma ação para esta mensagem.',
+            [
+                ...(!item.decryptError
+                    ? [
+                          {
+                              text: 'Editar mensagem',
+                              onPress: () => {
+                                  setEditing(item);
+                                  setEditText(
+                                      item.text === 'Anexo removido.'
+                                          ? ''
+                                          : (item.text ?? ''),
+                                  );
+                                  setError(null);
+                              },
+                          },
+                      ]
+                    : []),
+                {
+                    text: 'Excluir mensagem',
+                    style: 'destructive',
+                    onPress: () => remove(item),
+                },
+                { text: 'Cancelar', style: 'cancel' },
+            ],
+        );
+    };
     const displayTitle =
         conversation?.alias || conversation?.group?.name || title;
     return (
@@ -488,6 +520,8 @@ export function ConversationChat({
                 )}
                 <FlatList
                     data={messages}
+                    automaticallyAdjustContentInsets={false}
+                    contentInsetAdjustmentBehavior="never"
                     keyboardShouldPersistTaps="handled"
                     keyExtractor={(m) => m.id}
                     inverted
@@ -546,6 +580,11 @@ export function ConversationChat({
                                           ? 'delivered'
                                           : 'sent',
                                 }}
+                                onOptions={
+                                    item.isMine && !item.source.deleted_at
+                                        ? () => messageOptions(item)
+                                        : undefined
+                                }
                                 onOpenAttachment={() => {
                                     const attachment =
                                         item.source.attachments[0];
@@ -561,33 +600,6 @@ export function ConversationChat({
                                         });
                                 }}
                             />
-                            {item.isMine && !item.source.deleted_at && (
-                                <View style={styles.messageActions}>
-                                    {!item.decryptError && (
-                                        <Button
-                                            title="Editar"
-                                            variant="secondary"
-                                            disabled={mutating}
-                                            onPress={() => {
-                                                setEditing(item);
-                                                setEditText(
-                                                    item.text ===
-                                                        'Anexo removido.'
-                                                        ? ''
-                                                        : (item.text ?? ''),
-                                                );
-                                                setError(null);
-                                            }}
-                                        />
-                                    )}
-                                    <Button
-                                        title="Excluir"
-                                        variant="danger"
-                                        disabled={mutating}
-                                        onPress={() => remove(item)}
-                                    />
-                                </View>
-                            )}
                             {item.changedUserId && (
                                 <Button
                                     title="Verificar código alterado"
@@ -706,12 +718,6 @@ const styles = StyleSheet.create({
         paddingTop: 13,
         paddingBottom: 13,
         textAlignVertical: 'top',
-    },
-    messageActions: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        gap: spacing.sm,
-        flexWrap: 'wrap',
     },
     editor: { gap: spacing.sm, paddingVertical: spacing.sm },
     editorActions: { gap: spacing.sm },

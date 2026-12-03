@@ -19,14 +19,54 @@ export interface ChatMessage {
 }
 export interface MessageBubbleProps {
     message: ChatMessage;
+    onOptions?: () => void;
     onOpenAttachment?: (attachment: MessageAttachment) => void;
 }
 export const MessageBubble = memo<MessageBubbleProps>(
-    ({ message, onOpenAttachment }) => {
+    ({ message, onOpenAttachment, onOptions }) => {
         const { isMine, text, time, authorName, attachment, receipt } = message;
         return (
             <View style={[styles.wrapper, isMine && styles.wrapperMine]}>
-                <View
+                <Pressable
+                    accessible={!!onOptions}
+                    accessibilityRole={onOptions ? 'button' : undefined}
+                    accessibilityLabel={
+                        onOptions
+                            ? [authorName, text, attachment?.name, time]
+                                  .filter(Boolean)
+                                  .join('. ')
+                            : undefined
+                    }
+                    accessibilityHint={
+                        onOptions
+                            ? 'Toque duas vezes e segure para ver as opções da mensagem.'
+                            : undefined
+                    }
+                    accessibilityActions={
+                        onOptions
+                            ? [
+                                  {
+                                      name: 'longpress',
+                                      label: 'Opções da mensagem',
+                                  },
+                                  ...(attachment
+                                      ? [
+                                            {
+                                                name: 'activate' as const,
+                                                label: 'Abrir anexo',
+                                            },
+                                        ]
+                                      : []),
+                              ]
+                            : undefined
+                    }
+                    onAccessibilityAction={({ nativeEvent }) => {
+                        if (nativeEvent.actionName === 'longpress')
+                            onOptions?.();
+                        if (nativeEvent.actionName === 'activate' && attachment)
+                            onOpenAttachment?.(attachment);
+                    }}
+                    onLongPress={onOptions}
                     style={[
                         styles.bubble,
                         isMine ? styles.mine : styles.theirs,
@@ -42,6 +82,7 @@ export const MessageBubble = memo<MessageBubbleProps>(
                             accessibilityRole="button"
                             accessibilityLabel={`Abrir arquivo ${attachment.name}`}
                             disabled={!onOpenAttachment}
+                            onLongPress={onOptions}
                             onPress={() => onOpenAttachment?.(attachment)}
                             style={styles.file}
                         >
@@ -94,7 +135,7 @@ export const MessageBubble = memo<MessageBubbleProps>(
                             </View>
                         )}
                     </View>
-                </View>
+                </Pressable>
             </View>
         );
     },

@@ -1,7 +1,8 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 // mobile/src/screens/profile/ProfileScreen.tsx
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Avatar } from '../../components/atoms/Avatar';
 import { Icon } from '../../components/atoms/Icon';
 import { IconButton } from '../../components/atoms/IconButton';
@@ -17,6 +18,7 @@ import { colors, radii, spacing } from '../../theme';
 import { RootNavigationProp } from '../../types/navigation';
 
 export const ProfileScreen: React.FC = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
     const [user, setUser] = useState<UserProfile | null>(null);
 
@@ -30,13 +32,13 @@ export const ProfileScreen: React.FC = () => {
                 }
             }
             loadProfile().catch((error) =>
-                Alert.alert('Erro', errorMessage(error)),
+                dialog.alert('Erro', errorMessage(error)),
             );
         }, []),
     );
 
     const handleLogout = async () => {
-        Alert.alert(
+        dialog.alert(
             'Sair da conta',
             'Deseja realmente encerrar sua sessão neste aparelho?',
             [
@@ -52,7 +54,7 @@ export const ProfileScreen: React.FC = () => {
                                 routes: [{ name: 'Login' }],
                             });
                         } catch (error) {
-                            Alert.alert(
+                            dialog.alert(
                                 'Não foi possível sair',
                                 errorMessage(error),
                             );

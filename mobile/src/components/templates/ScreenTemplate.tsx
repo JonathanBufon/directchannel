@@ -39,6 +39,8 @@ export const ScreenTemplate: React.FC<ScreenTemplateProps> = ({
         <SafeAreaView style={styles.safeArea} edges={['top']}>
             {scrollable ? (
                 <ScrollView
+                    automaticallyAdjustContentInsets={false}
+                    contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[
                         styles.scrollContent,
                         contentContainerStyle,

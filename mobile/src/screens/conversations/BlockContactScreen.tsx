@@ -1,9 +1,10 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { Icon } from '../../components/atoms/Icon';
 import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/conversations/BlockContactScreen.tsx
 import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
@@ -16,6 +17,7 @@ import {
 } from '../../types/navigation';
 
 export const BlockContactScreen: React.FC = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
     const route = useRoute<BlockContactRouteProp>();
     const { name, userId } = route.params;
@@ -27,7 +29,7 @@ export const BlockContactScreen: React.FC = () => {
         try {
             await api.block(Number(userId));
 
-            Alert.alert(
+            dialog.alert(
                 'Contato Bloqueado',
                 `${name} foi bloqueado com sucesso. Você não receberá novas mensagens diretas desta pessoa.`,
                 [
@@ -47,7 +49,7 @@ export const BlockContactScreen: React.FC = () => {
                 ],
             );
         } catch (error) {
-            Alert.alert('Erro', errorMessage(error));
+            dialog.alert('Erro', errorMessage(error));
         } finally {
             setIsLoading(false);
         }

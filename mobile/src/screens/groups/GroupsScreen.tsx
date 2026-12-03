@@ -85,7 +85,9 @@ export const GroupsScreen: React.FC = () => {
                 keyExtractor={keyExtractor}
                 contentContainerStyle={styles.listContent}
                 {...listVirtualizationConfig}
-                refreshing={remote.loading}
+                refreshing={remote.loading && !!remote.data}
+                automaticallyAdjustContentInsets={false}
+                contentInsetAdjustmentBehavior="never"
                 onRefresh={remote.refresh}
                 ListEmptyComponent={
                     remote.loading || remote.error ? undefined : (

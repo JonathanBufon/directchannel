@@ -23,6 +23,7 @@ const paths = {
     logout: 'M10 3H4v18h6 m4-4 5-5-5-5 m5 5H9',
     download: 'M12 3v12 m-5-5 5 5 5-5 M4 16v5h16v-5',
     archive: 'M3 3h18v5H3Z M5 8v13h14V8 m-9 4h4',
+    more: 'M12 5h.01 M12 12h.01 M12 19h.01',
     close: 'm6 6 12 12 M18 6 6 18',
     refresh:
         'M20 7v5h-5 M4 17v-5h5 M6.1 6.1A8 8 0 0 1 19 8l1 4 M4 12l1 4a8 8 0 0 0 12.9 1.9',

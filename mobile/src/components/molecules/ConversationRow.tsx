@@ -10,8 +10,7 @@ export function ConversationRow({
     time,
     group,
     onPress,
-    onArchive,
-    onRename,
+    onOptions,
     last,
 }: {
     name: string;
@@ -19,8 +18,7 @@ export function ConversationRow({
     time?: string;
     group?: boolean;
     onPress: () => void;
-    onArchive?: () => void;
-    onRename?: () => void;
+    onOptions?: () => void;
     last?: boolean;
 }) {
     return (
@@ -60,18 +58,11 @@ export function ConversationRow({
                     </Label>
                 )}
             </Pressable>
-            {onRename && (
+            {onOptions && (
                 <IconButton
-                    icon="edit"
-                    label={`Renomear conversa com ${name} para mim`}
-                    onPress={onRename}
-                />
-            )}
-            {onArchive && (
-                <IconButton
-                    icon="archive"
-                    label={`Arquivar conversa com ${name}`}
-                    onPress={onArchive}
+                    icon="more"
+                    label={`Opções da conversa com ${name}`}
+                    onPress={onOptions}
                 />
             )}
         </View>

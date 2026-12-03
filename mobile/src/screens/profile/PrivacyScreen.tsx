@@ -1,3 +1,4 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { Icon } from '../../components/atoms/Icon';
 import { SectionLabel } from '../../components/atoms/SectionLabel';
 import { ScreenHeader } from '../../components/molecules/ScreenHeader';
@@ -5,7 +6,7 @@ import { SecurityNotice } from '../../components/molecules/SecurityNotice';
 // mobile/src/screens/profile/PrivacyScreen.tsx
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Label } from '../../components/atoms/Label';
 import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { api } from '../../services/api';
@@ -14,6 +15,7 @@ import { colors, dimensions, radii, spacing } from '../../theme';
 import { RootNavigationProp } from '../../types/navigation';
 
 export const PrivacyScreen: React.FC = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
 
     // Estados dos switches de privacidade (iniciam desativados por padrão - RF26)
@@ -29,7 +31,7 @@ export const PrivacyScreen: React.FC = () => {
                 setBusy(false);
             })
             .catch((error) =>
-                Alert.alert('Erro', errorMessage(error), [
+                dialog.alert('Erro', errorMessage(error), [
                     { text: 'Voltar', onPress: () => navigation.goBack() },
                 ]),
             );
@@ -45,7 +47,7 @@ export const PrivacyScreen: React.FC = () => {
             setNotificationPreview(p.notification_preview_enabled);
             setReadReceipts(p.read_receipts_enabled);
         } catch (error) {
-            Alert.alert('Erro', errorMessage(error));
+            dialog.alert('Erro', errorMessage(error));
         } finally {
             setBusy(false);
         }

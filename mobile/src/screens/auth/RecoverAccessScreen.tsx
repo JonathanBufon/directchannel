@@ -1,8 +1,9 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/RecoverAccessScreen.tsx
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { RecoverAccessForm } from '../../components/organisms/RecoverAccessForm';
 import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
 import { api } from '../../services/api';
@@ -10,6 +11,7 @@ import { errorMessage } from '../../services/http';
 import { RootNavigationProp } from '../../types/navigation';
 
 export const RecoverAccessScreen: React.FC = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
     const [isLoading, setIsLoading] = useState(false);
     const [apiError, setApiError] = useState<string | null>(null);
@@ -22,7 +24,7 @@ export const RecoverAccessScreen: React.FC = () => {
             await api.forgot(email);
 
             // Requisito RF27: Fluxo não revela cadastro do e-mail.
-            Alert.alert(
+            dialog.alert(
                 'Instruções Enviadas',
                 'Se o e-mail estiver cadastrado, você receberá um código em instantes.',
                 [

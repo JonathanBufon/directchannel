@@ -1,12 +1,12 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { useNavigation } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { IconButton } from '../../components/atoms/IconButton';
 import { Label } from '../../components/atoms/Label';
 import { SectionLabel } from '../../components/atoms/SectionLabel';
 import { ConversationRow } from '../../components/molecules/ConversationRow';
-import { FormField } from '../../components/molecules/FormField';
 import { EmptyState } from '../../components/molecules/EmptyState';
 import { RemoteState } from '../../components/molecules/RemoteState';
 import { ScreenHeader } from '../../components/molecules/ScreenHeader';
@@ -44,11 +44,9 @@ function formatTime(value?: string) {
     });
 }
 export const ConversationsScreen = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
     const [page, setPage] = useState(1);
-    const [renaming, setRenaming] = useState<number>();
-    const [alias, setAlias] = useState('');
-    const [busy, setBusy] = useState(false);
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState<'all' | 'direct' | 'group'>('all');
     const remote = useRemote(
@@ -63,8 +61,45 @@ export const ConversationsScreen = () => {
                     .toLocaleLowerCase('pt-BR')
                     .includes(query.trim().toLocaleLowerCase('pt-BR')),
         ) ?? [];
+    const rename = (conversation: Conversation) =>
+        dialog.prompt(
+            'Renomear conversa',
+            'Esse nome aparece somente para você. Deixe em branco para restaurar o nome original.',
+            {
+                label: 'Nome da conversa',
+                initialValue: conversation.alias ?? '',
+                maxLength: 100,
+                onSubmit: async (value) => {
+                    await api.updateConversation(
+                        conversation.id,
+                        value.trim() || null,
+                    );
+                    await remote.refresh();
+                },
+            },
+        );
+    const options = (conversation: Conversation) =>
+        dialog.alert(
+            conversationName(conversation),
+            'O que deseja fazer com esta conversa?',
+            [
+                {
+                    text: 'Renomear para mim',
+                    onPress: () => rename(conversation),
+                },
+                ...(!conversation.group
+                    ? [
+                          {
+                              text: 'Arquivar conversa',
+                              onPress: () => archive(conversation.id),
+                          },
+                      ]
+                    : []),
+                { text: 'Cancelar', style: 'cancel' },
+            ],
+        );
     const archive = (id: number) =>
-        Alert.alert(
+        dialog.alert(
             'Arquivar conversa?',
             'Você deixará de receber mensagens até reabrir a conversa pela busca.',
             [
@@ -76,7 +111,7 @@ export const ConversationsScreen = () => {
                             await api.archive(id);
                             await remote.refresh();
                         } catch (err) {
-                            Alert.alert('Erro', errorMessage(err));
+                            dialog.alert('Erro', errorMessage(err));
                         }
                     },
                 },
@@ -117,7 +152,9 @@ export const ConversationsScreen = () => {
                 keyboardShouldPersistTaps="handled"
                 keyExtractor={(c) => String(c.id)}
                 showsVerticalScrollIndicator={false}
-                refreshing={remote.loading}
+                refreshing={remote.loading && !!remote.data}
+                automaticallyAdjustContentInsets={false}
+                contentInsetAdjustmentBehavior="never"
                 onRefresh={remote.refresh}
                 contentContainerStyle={styles.list}
                 ListHeaderComponent={
@@ -182,62 +219,9 @@ export const ConversationsScreen = () => {
                             }
                             time={formatTime(item.latest_message?.accepted_at)}
                             onPress={() => open(item)}
-                            onRename={() => {
-                                if (busy) return;
-                                setRenaming(item.id);
-                                setAlias(item.alias ?? '');
-                            }}
-                            onArchive={
-                                !item.group ? () => archive(item.id) : undefined
-                            }
+                            onOptions={() => options(item)}
                             last={index === conversations.length - 1}
                         />
-                        <View
-                            style={
-                                renaming === item.id
-                                    ? styles.renameForm
-                                    : undefined
-                            }
-                        >
-                            {renaming === item.id && (
-                                <>
-                                    <FormField
-                                        label="Nome da conversa (somente para você)"
-                                        value={alias}
-                                        onChangeText={setAlias}
-                                        maxLength={100}
-                                    />
-                                    <Button
-                                        title="Salvar nome da conversa"
-                                        disabled={busy}
-                                        onPress={async () => {
-                                            setBusy(true);
-                                            try {
-                                                await api.updateConversation(
-                                                    item.id,
-                                                    alias.trim() || null,
-                                                );
-                                                setRenaming(undefined);
-                                                await remote.refresh();
-                                            } catch (error) {
-                                                Alert.alert(
-                                                    'Erro',
-                                                    errorMessage(error),
-                                                );
-                                            } finally {
-                                                setBusy(false);
-                                            }
-                                        }}
-                                    />
-                                    <Button
-                                        title="Cancelar"
-                                        variant="secondary"
-                                        disabled={busy}
-                                        onPress={() => setRenaming(undefined)}
-                                    />
-                                </>
-                            )}
-                        </View>
                     </View>
                 )}
                 ListEmptyComponent={
@@ -317,6 +301,5 @@ const styles = StyleSheet.create({
         borderBottomRightRadius: radii.lg,
         overflow: 'hidden',
     },
-    renameForm: { padding: spacing.md, gap: spacing.sm },
     pagination: { gap: spacing.sm, marginTop: spacing.md },
 });

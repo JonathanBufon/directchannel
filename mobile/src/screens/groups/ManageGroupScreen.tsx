@@ -1,6 +1,6 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { ApiRow } from '../../components/molecules/ApiRow';
@@ -16,6 +16,7 @@ import {
     RootNavigationProp,
 } from '../../types/navigation';
 export const ManageGroupScreen = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>(),
         { params } = useRoute<ManageGroupRouteProp>();
     const remote = useRemote(
@@ -40,13 +41,13 @@ export const ManageGroupScreen = () => {
             await action();
             await remote.refresh();
         } catch (error) {
-            Alert.alert('Erro', errorMessage(error));
+            dialog.alert('Erro', errorMessage(error));
         } finally {
             setBusy(false);
         }
     };
     const close = () =>
-        Alert.alert(
+        dialog.alert(
             'Encerrar grupo?',
             'Os participantes perderão acesso ao grupo.',
             [
@@ -129,7 +130,7 @@ export const ManageGroupScreen = () => {
                                         });
                                         return;
                                     }
-                                    Alert.alert(
+                                    dialog.alert(
                                         `Remover ${m.name}?`,
                                         'A pessoa deixará de receber novas mensagens do grupo.',
                                         [
@@ -156,7 +157,7 @@ export const ManageGroupScreen = () => {
                         exclude={g.members.map((m) => m.id)}
                         onSelect={(u) => {
                             if (!busy)
-                                Alert.alert(
+                                dialog.alert(
                                     `Adicionar ${u.name}?`,
                                     'A pessoa terá acesso às próximas mensagens.',
                                     [

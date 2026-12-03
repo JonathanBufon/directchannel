@@ -1,8 +1,9 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { Icon } from '../../components/atoms/Icon';
 // mobile/src/screens/admin/AdminDashboardScreen.tsx
 import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { RemoteState } from '../../components/molecules/RemoteState';
@@ -15,13 +16,14 @@ import { colors, dimensions, radii, spacing } from '../../theme';
 import { RootNavigationProp } from '../../types/navigation';
 
 export const AdminDashboardScreen: React.FC = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
 
     const remote = useRemote(useCallback(() => api.dashboard(), []));
     const [busy, setBusy] = useState(false);
 
     const handleAdminLogout = () => {
-        Alert.alert(
+        dialog.alert(
             'Encerrar Sessão',
             'Deseja sair do painel administrativo?',
             [
@@ -38,7 +40,7 @@ export const AdminDashboardScreen: React.FC = () => {
                                 routes: [{ name: 'Login' }],
                             });
                         } catch (error) {
-                            Alert.alert('Erro', errorMessage(error));
+                            dialog.alert('Erro', errorMessage(error));
                         } finally {
                             setBusy(false);
                         }

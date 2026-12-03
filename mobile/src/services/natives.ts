@@ -1,9 +1,7 @@
 // mobile/src/services/natives.ts
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import * as Notifications from 'expo-notifications';
 import * as DocumentPicker from 'expo-document-picker';
-import { Platform } from 'react-native';
 
 // Interface para retorno padronizado de coordenadas
 export interface GeoCoordinates {
@@ -11,9 +9,17 @@ export interface GeoCoordinates {
     longitude: number;
 }
 
-
 // Configura o comportamento das notificações quando o app está aberto em primeiro plano.
-export function setupNotificationHandler(): void {
+let notifications: Promise<typeof import('expo-notifications')> | undefined;
+function loadNotifications() {
+    return (notifications ??= import('expo-notifications').then((module) => {
+        setupNotificationHandler(module);
+        return module;
+    }));
+}
+function setupNotificationHandler(
+    Notifications: typeof import('expo-notifications'),
+): void {
     Notifications.setNotificationHandler({
         handleNotification: async () => ({
             shouldShowBanner: true,
@@ -26,7 +32,9 @@ export function setupNotificationHandler(): void {
 
 // Solicita permissão para emissão de notificações
 export async function requestNotificationPermission(): Promise<boolean> {
-    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    const Notifications = await loadNotifications();
+    const { status: existingStatus } =
+        await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
 
     if (existingStatus !== 'granted') {
@@ -41,13 +49,16 @@ export async function requestNotificationPermission(): Promise<boolean> {
 export async function sendLocalNotification(
     title: string,
     body: string,
-    delayInSeconds: number = 2
+    delayInSeconds: number = 2,
 ): Promise<void> {
     const hasPermission = await requestNotificationPermission();
     if (!hasPermission) {
-        throw new Error('Permissão de notificações não concedida pelo usuário.');
+        throw new Error(
+            'Permissão de notificações não concedida pelo usuário.',
+        );
     }
 
+    const Notifications = await loadNotifications();
     await Notifications.scheduleNotificationAsync({
         content: {
             title,
@@ -60,7 +71,6 @@ export async function sendLocalNotification(
         },
     });
 }
-
 
 /**
  * Solicita permissão e abre a câmera para captura de foto.
@@ -97,7 +107,7 @@ export async function pickImageFromGallery(): Promise<string | null> {
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.8,
@@ -135,7 +145,6 @@ export interface SelectedDocument {
     uri: string;
     mimeType?: string;
 }
-
 
 /**
  * Abre o gerenciador de arquivos nativo do aparelho para seleção de documentos.

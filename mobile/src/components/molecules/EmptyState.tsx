@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewProps } from 'react-native';
 import { colors, radii, spacing } from '../../theme';
 import { Icon, IconName } from '../atoms/Icon';
 import { Label } from '../atoms/Label';
@@ -6,13 +6,15 @@ export function EmptyState({
     icon = 'chat',
     title,
     description,
+    style,
+    onLayout,
 }: {
     icon?: IconName;
     title: string;
     description?: string;
-}) {
+} & Pick<ViewProps, 'style' | 'onLayout'>) {
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, style]} onLayout={onLayout}>
             <View style={styles.icon}>
                 <Icon name={icon} size={30} />
             </View>

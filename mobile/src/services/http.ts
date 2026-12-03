@@ -52,16 +52,24 @@ export function createApiClient(config: ClientConfig) {
                 throw new ApiError('A sessão mudou. Entre novamente.', 0);
         };
         const controller = new AbortController();
-        const abort = () => controller.abort();
+        let abortReason: 'caller' | 'timeout' | undefined;
+        const abort = () => {
+            abortReason ??= 'caller';
+            controller.abort();
+        };
         options.signal?.addEventListener('abort', abort, { once: true });
         if (options.signal?.aborted) abort();
         const timer = setTimeout(
-            abort,
+            () => {
+                abortReason ??= 'timeout';
+                controller.abort();
+            },
             options.timeoutMs ?? config.timeoutMs ?? 20000,
         );
         const multipart =
             typeof FormData !== 'undefined' && options.body instanceof FormData;
         try {
+            if (controller.signal.aborted) throw new Error('Request canceled');
             const response = await (config.fetcher ?? fetch)(
                 config.baseUrl.replace(/\/$/, '') + path,
                 {
@@ -120,19 +128,27 @@ export function createApiClient(config: ClientConfig) {
                 );
             return payload as T;
         } catch (error) {
+            // Leaving a screen cancels its requests deliberately; it is not a server failure.
+            if (abortReason === 'caller')
+                throw new ApiError('Operação cancelada.', 0);
+            if (error instanceof ApiError) {
+                if (error.status >= 500)
+                    console.error('Erro da API:', {
+                        path,
+                        status: error.status,
+                    });
+                throw error;
+            }
             console.error('Erro original da API:', error);
             console.log({
                 path,
                 timeoutMs: options.timeoutMs ?? config.timeoutMs ?? 20000,
                 aborted: controller.signal.aborted,
-                canceledByCaller: options.signal?.aborted ?? false,
+                canceledByCaller: false,
             });
-            if (error instanceof ApiError) throw error;
-            if (controller.signal.aborted)
+            if (abortReason === 'timeout')
                 throw new ApiError(
-                    options.signal?.aborted
-                        ? 'Operação cancelada.'
-                        : 'O servidor demorou para responder. Tente novamente.',
+                    'O servidor demorou para responder. Tente novamente.',
                     0,
                 );
             throw new ApiError(

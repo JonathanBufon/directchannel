@@ -1,4 +1,4 @@
-import type { createApiClient } from './http';
+import { ApiError, type createApiClient } from './http';
 import type {
     AdminUser,
     Conversation,
@@ -190,8 +190,20 @@ export function createEndpoints(request: ReturnType<typeof createApiClient>) {
             }),
         closeGroup: (id: number) =>
             request(`/groups/${id}`, { method: 'DELETE' }),
-        publicKey: (id: string | number) =>
-            data<PublicKey>(request(`/users/${id}/keys/current`)),
+        publicKey: async (id: string | number) => {
+            try {
+                return await data<PublicKey>(
+                    request(`/users/${id}/keys/current`),
+                );
+            } catch (error) {
+                if (error instanceof ApiError && error.status === 404)
+                    throw new ApiError(
+                        'A chave de segurança deste usuário ainda não está disponível. Ele precisa entrar no app para ativá-la.',
+                        404,
+                    );
+                throw error;
+            }
+        },
         publishKey: (public_payload: string) =>
             post<PublicKey>('/me/keys', { public_payload }),
         upload: (id: number, body: FormData) =>

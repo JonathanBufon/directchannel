@@ -1,9 +1,10 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 import { SecurityNotice } from '../../components/molecules/SecurityNotice';
 // mobile/src/screens/reports/ReportUserScreen.tsx
 import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
@@ -23,6 +24,7 @@ const REASONS = [
 ];
 
 export const ReportUserScreen: React.FC = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
     const route = useRoute<ReportUserRouteProp>();
     const { userId, username } = route.params;
@@ -33,7 +35,7 @@ export const ReportUserScreen: React.FC = () => {
 
     const handleSubmitReport = async () => {
         if (!selectedReason.trim()) {
-            Alert.alert(
+            dialog.alert(
                 'Motivo Obrigatório',
                 'Selecione ou informe o motivo da denúncia.',
             );
@@ -50,7 +52,7 @@ export const ReportUserScreen: React.FC = () => {
                 contactName: username,
             });
         } catch (error) {
-            Alert.alert('Erro', errorMessage(error));
+            dialog.alert('Erro', errorMessage(error));
         } finally {
             setIsLoading(false);
         }

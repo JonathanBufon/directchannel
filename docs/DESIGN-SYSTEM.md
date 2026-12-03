@@ -24,12 +24,13 @@ O texto secundário foi ligeiramente escurecido em relação ao protótipo para 
 
 - `Icon`: vetores do mockup renderizados com `react-native-svg`, já presente no projeto. Sem fontes de ícones ou novas dependências de produção.
 - `IconButton`, `Avatar` e `SectionLabel`: ações compactas, identificação e hierarquia.
+- `DialogProvider`: alertas, confirmações e entrada de texto próprios do app, com fila, estado de envio, proteção contra toques repetidos, suporte ao teclado e rolagem em telas pequenas. Pedidos de permissão e seletores continuam sendo controles do sistema operacional.
 - `ScreenHeader`, `SecurityNotice`, `SettingsRow`, `EmptyState`, `SearchInput` e `ConversationRow`: padrões compartilhados entre telas.
 - `Button`, `Input`, `Label`, `ApiRow`, `FormField`, `GroupRow`, `MessageBubble` e templates: seguem os mesmos tokens.
 
 Conversas usam lista agrupada, busca local na página carregada, filtros Todas/Diretas/Grupos e atualização ao puxar a lista. A ação de arquivar mantém sua confirmação e o comportamento existente da API. A prévia continua sendo “Mensagem protegida”: o servidor fornece apenas o horário da última mensagem, sem texto decifrado ou contagem de não lidas.
 
-O chat usa cabeçalho com avatar, anexos com ícone genérico de arquivo, separadores de data, balões brancos/menta e composição horizontal. Os indicadores usam os estados retornados pela API. A integração com os CRUDs preserva os destinatários originais das mensagens cifradas, as revisões de concorrência e a invalidação do histórico após edição ou exclusão.
+O chat usa cabeçalho com avatar, anexos com ícone genérico de arquivo, separadores de data, balões brancos/menta e composição horizontal. Editar e excluir aparecem ao pressionar e segurar uma mensagem própria; excluir exige uma segunda confirmação. O estado vazio encaminha os estilos e a medição da lista para manter o texto na orientação correta em listas invertidas. Os indicadores usam os estados retornados pela API. A integração com os CRUDs preserva os destinatários originais das mensagens cifradas, as revisões de concorrência e a invalidação do histórico após edição ou exclusão.
 
 Perfil, contato, grupo, privacidade, busca, arquivos, verificação, autenticação e confirmações seguem a mesma identidade. Telas administrativas recebem o tema e cabeçalhos compartilhados, sem redesenhar suas operações.
 
@@ -46,7 +47,7 @@ Estas imagens mostram componentes do app renderizados no navegador para revisão
 ## Validação
 
 - `npm run typecheck`: aprovado.
-- `npm test`: 32 testes aprovados.
+- `npm test`: 40 testes aprovados, incluindo confirmação assíncrona sem duplicidade, cancelamento de requisições, ausência de chave e upload cifrado no serializador do Expo instalado.
 - Backend: 324 testes aprovados, com 1643 asserções.
 - Integração do cliente mobile com Laravel e PostgreSQL locais: 10 testes aprovados, incluindo mensagens e anexos cifrados, revisões, permissões e exclusão lógica.
 - Exportações Expo para Android e iOS: aprovadas, com os componentes novos presentes nos mapas de código gerados.
@@ -55,6 +56,6 @@ Estas imagens mostram componentes do app renderizados no navegador para revisão
 
 ## Integração dos CRUDs
 
-O novo visual foi conciliado com as operações de CRUD em `ConversationChat.tsx`, `ConversationsScreen.tsx`, `FileViewerScreen.tsx` e `EditProfileScreen.tsx`. A lista mantém o nome privado da conversa, o chat permite editar e excluir mensagens próprias, o visualizador consulta os metadados atuais e permite renomear ou excluir anexos próprios, e o perfil mantém a desativação mediante senha e confirmação.
+O novo visual foi conciliado com as operações de CRUD em `ConversationChat.tsx`, `ConversationsScreen.tsx`, `FileViewerScreen.tsx` e `EditProfileScreen.tsx`. A lista mantém o nome privado da conversa e concentra as ações no menu de cada linha. A renomeação usa o diálogo do app, sem inserir formulários entre os itens. Os recuos da rolagem são explícitos dentro da área segura, e a primeira carga não ativa o gesto de atualizar. O chat permite editar e excluir mensagens próprias, o visualizador consulta os metadados atuais e permite renomear ou excluir anexos próprios, e o perfil mantém a desativação mediante senha e confirmação.
 
 Os formulários nas listas mantêm os toques acessíveis com o teclado aberto. Os serviços e testes dos CRUDs fazem parte da mesma entrega; o provisionamento e os deploys continuam manuais.

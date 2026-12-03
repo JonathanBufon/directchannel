@@ -1,6 +1,6 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { ErrorMessage } from '../../components/molecules/ErrorMessage';
@@ -15,6 +15,7 @@ import {
     RootNavigationProp,
 } from '../../types/navigation';
 export const AdminReviewReportScreen = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>(),
         { params } = useRoute<AdminReviewReportRouteProp>();
     const remote = useRemote(
@@ -78,7 +79,7 @@ export const AdminReviewReportScreen = () => {
                         variant="danger"
                         disabled={busy}
                         onPress={() =>
-                            Alert.alert(
+                            dialog.alert(
                                 'Arquivar denúncia?',
                                 'Ela será removida da lista de denúncias.',
                                 [

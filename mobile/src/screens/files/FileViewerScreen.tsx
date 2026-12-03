@@ -1,6 +1,7 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Icon } from '../../components/atoms/Icon';
 import { Label } from '../../components/atoms/Label';
@@ -22,6 +23,7 @@ import {
     RootNavigationProp,
 } from '../../types/navigation';
 export const FileViewerScreen = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
     const { params } = useRoute<FileViewerRouteProp>();
     const [busy, setBusy] = useState(false);
@@ -151,7 +153,7 @@ export const FileViewerScreen = () => {
                         variant="danger"
                         disabled={busy}
                         onPress={() =>
-                            Alert.alert(
+                            dialog.alert(
                                 'Excluir anexo?',
                                 'O arquivo deixará de estar disponível para os participantes.',
                                 [

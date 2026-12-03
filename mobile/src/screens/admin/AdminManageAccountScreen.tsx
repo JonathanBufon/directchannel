@@ -1,6 +1,6 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { ErrorMessage } from '../../components/molecules/ErrorMessage';
@@ -15,6 +15,7 @@ import {
     RootNavigationProp,
 } from '../../types/navigation';
 export const AdminManageAccountScreen = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>(),
         { params } = useRoute<AdminManageAccountRouteProp>();
     const remote = useRemote(
@@ -70,7 +71,7 @@ export const AdminManageAccountScreen = () => {
                         disabled={!u.is_blocked && !reason.trim()}
                         isLoading={busy}
                         onPress={() =>
-                            Alert.alert(
+                            dialog.alert(
                                 'Confirmar alteração?',
                                 u.is_blocked
                                     ? 'A conta poderá voltar a entrar.'

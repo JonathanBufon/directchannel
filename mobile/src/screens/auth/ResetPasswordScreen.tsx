@@ -1,8 +1,9 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/auth/ResetPasswordScreen.tsx
 import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { FormField } from '../../components/molecules/FormField';
 import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
@@ -20,6 +21,7 @@ import {
 } from '../../utils/validation';
 
 export const ResetPasswordScreen: React.FC = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
     const route = useRoute<ResetPasswordRouteProp>();
 
@@ -59,7 +61,7 @@ export const ResetPasswordScreen: React.FC = () => {
                 password_confirmation: confirmPassword,
             });
 
-            Alert.alert(
+            dialog.alert(
                 'Senha Atualizada',
                 'Sua senha foi redefinida com sucesso. Faça login com suas novas credenciais.',
                 [
@@ -70,7 +72,7 @@ export const ResetPasswordScreen: React.FC = () => {
                 ],
             );
         } catch (error) {
-            Alert.alert('Erro', errorMessage(error));
+            dialog.alert('Erro', errorMessage(error));
         } finally {
             setIsLoading(false);
         }

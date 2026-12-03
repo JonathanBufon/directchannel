@@ -101,7 +101,7 @@ export async function trustedKey(
     } catch (error) {
         if (error instanceof ApiError && error.status === 404)
             throw new Error(
-                `O usuário #${userId} precisa entrar no app para publicar sua chave de segurança.`,
+                'Um participante ainda não ativou sua chave de segurança. Peça para ele entrar novamente no app.',
             );
         throw error;
     }

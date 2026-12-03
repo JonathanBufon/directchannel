@@ -1,9 +1,10 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { Icon } from '../../components/atoms/Icon';
 import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/groups/CreateGroupScreen.tsx
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Input } from '../../components/atoms/Input';
 import { Label } from '../../components/atoms/Label';
@@ -16,6 +17,7 @@ import type { PublicUser } from '../../types/api';
 import { RootNavigationProp } from '../../types/navigation';
 
 export const CreateGroupScreen: React.FC = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
     const [groupName, setGroupName] = useState('');
     const [selected, setSelected] = useState<PublicUser[]>([]);
@@ -34,14 +36,14 @@ export const CreateGroupScreen: React.FC = () => {
     const handleCreateGroup = async () => {
         const trimmed = groupName.trim();
         if (trimmed.length < 3) {
-            Alert.alert(
+            dialog.alert(
                 'Campo Obrigatório',
                 'Informe um nome com pelo menos três caracteres.',
             );
             return;
         }
         if (selectedIds.length === 0) {
-            Alert.alert(
+            dialog.alert(
                 'Participantes',
                 'Selecione ao menos um participante para o grupo.',
             );
@@ -60,7 +62,7 @@ export const CreateGroupScreen: React.FC = () => {
                 memberCount: group.member_count,
             });
         } catch (error) {
-            Alert.alert('Erro', errorMessage(error));
+            dialog.alert('Erro', errorMessage(error));
         } finally {
             setIsLoading(false);
         }

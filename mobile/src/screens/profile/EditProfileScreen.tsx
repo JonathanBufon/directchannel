@@ -1,8 +1,9 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/profile/EditProfileScreen.tsx
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
 import { FormField } from '../../components/molecules/FormField';
@@ -22,6 +23,7 @@ import {
 } from '../../utils/validation';
 
 export const EditProfileScreen: React.FC = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
 
     const [name, setName] = useState('');
@@ -50,7 +52,7 @@ export const EditProfileScreen: React.FC = () => {
             }
         }
         loadCurrent().catch((error) =>
-            Alert.alert('Erro', errorMessage(error)),
+            dialog.alert('Erro', errorMessage(error)),
         );
     }, []);
 
@@ -70,7 +72,7 @@ export const EditProfileScreen: React.FC = () => {
             const uri = await capturePhoto();
             if (uri) setAvatarUri(uri);
         } catch (error) {
-            Alert.alert('Câmera', (error as Error).message);
+            dialog.alert('Câmera', (error as Error).message);
         } finally {
             setIsLoadingPhoto(false);
         }
@@ -82,7 +84,7 @@ export const EditProfileScreen: React.FC = () => {
             const uri = await pickImageFromGallery();
             if (uri) setAvatarUri(uri);
         } catch (error) {
-            Alert.alert('Galeria', (error as Error).message);
+            dialog.alert('Galeria', (error as Error).message);
         } finally {
             setIsLoadingPhoto(false);
         }
@@ -107,11 +109,11 @@ export const EditProfileScreen: React.FC = () => {
             });
             await cacheUser(user, scope.token, avatarUri);
 
-            Alert.alert('Sucesso', 'Perfil atualizado com sucesso.', [
+            dialog.alert('Sucesso', 'Perfil atualizado com sucesso.', [
                 { text: 'OK', onPress: () => navigation.goBack() },
             ]);
         } catch (error) {
-            Alert.alert('Erro', errorMessage(error));
+            dialog.alert('Erro', errorMessage(error));
         } finally {
             setIsLoading(false);
         }
@@ -246,7 +248,7 @@ export const EditProfileScreen: React.FC = () => {
                     variant="danger"
                     disabled={!loaded || isLoading || !deletePassword}
                     onPress={() =>
-                        Alert.alert(
+                        dialog.alert(
                             'Desativar sua conta?',
                             'Essa ação encerra seu acesso ao aplicativo.',
                             [
@@ -271,7 +273,7 @@ export const EditProfileScreen: React.FC = () => {
                                                     routes: [{ name: 'Login' }],
                                                 });
                                         } catch (error) {
-                                            Alert.alert(
+                                            dialog.alert(
                                                 'Erro',
                                                 errorMessage(error),
                                             );

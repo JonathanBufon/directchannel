@@ -167,3 +167,63 @@ test('a bound request cannot submit an old draft under a new account', async () 
     );
     assert.equal(called, false);
 });
+
+test('leaving a screen cancels its request without an error log', async (t) => {
+    const log = t.mock.method(console, 'error', () => {});
+    const controller = new AbortController();
+    const request = client(
+        async (_, options) =>
+            new Promise((_, reject) => {
+                options?.signal?.addEventListener('abort', () =>
+                    reject(new Error('fetch request canceled')),
+                );
+                controller.abort();
+            }),
+    );
+    await assert.rejects(
+        request('/conversations/1/messages', { signal: controller.signal }),
+        (error: ApiError) =>
+            error.status === 0 && error.message === 'Operação cancelada.',
+    );
+    assert.equal(log.mock.callCount(), 0);
+});
+test('an already canceled screen never starts a network request', async (t) => {
+    const log = t.mock.method(console, 'error', () => {});
+    let fetched = false;
+    const controller = new AbortController();
+    controller.abort();
+    const request = client(async () => {
+        fetched = true;
+        return new Response('{}');
+    });
+    await assert.rejects(
+        request('/me', { signal: controller.signal }),
+        /Operação cancelada/,
+    );
+    assert.equal(fetched, false);
+    assert.equal(log.mock.callCount(), 0);
+});
+test('missing public keys have a useful message and retain 404 for identity initialization', async (t) => {
+    const { createEndpoints } = await import('../src/services/endpoints');
+    const log = t.mock.method(console, 'error', () => {});
+    const api = createEndpoints(
+        client(
+            async () =>
+                new Response(
+                    JSON.stringify({
+                        message:
+                            'No query results for model [App\\Models\\PublicKeyMaterial].',
+                    }),
+                    { status: 404 },
+                ),
+        ),
+    );
+    await assert.rejects(
+        api.publicKey(7),
+        (error: ApiError) =>
+            error.status === 404 &&
+            error.message.includes('chave de segurança') &&
+            !error.message.includes('App\\Models'),
+    );
+    assert.equal(log.mock.callCount(), 0);
+});

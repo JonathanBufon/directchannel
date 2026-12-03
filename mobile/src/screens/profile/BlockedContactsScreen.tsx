@@ -1,6 +1,6 @@
+import { useDialog } from '../../components/organisms/DialogProvider';
 import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
 import { Avatar } from '../../components/atoms/Avatar';
 import { Button } from '../../components/atoms/Button';
 import { ApiRow } from '../../components/molecules/ApiRow';
@@ -12,12 +12,13 @@ import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
 import { RootNavigationProp } from '../../types/navigation';
 export const BlockedContactsScreen = () => {
+    const dialog = useDialog();
     const navigation = useNavigation<RootNavigationProp>();
     const [page, setPage] = useState(1),
         [busy, setBusy] = useState(false);
     const remote = useRemote(useCallback(() => api.blocks(page), [page]));
     const unblock = (id: number) =>
-        Alert.alert(
+        dialog.alert(
             'Desbloquear contato?',
             'O contato poderá voltar a interagir com você.',
             [
@@ -30,7 +31,7 @@ export const BlockedContactsScreen = () => {
                             await api.unblock(id);
                             await remote.refresh();
                         } catch (error) {
-                            Alert.alert('Erro', errorMessage(error));
+                            dialog.alert('Erro', errorMessage(error));
                         } finally {
                             setBusy(false);
                         }
