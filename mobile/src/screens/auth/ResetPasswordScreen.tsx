@@ -1,22 +1,22 @@
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/auth/ResetPasswordScreen.tsx
+import { useNavigation, useRoute } from '@react-navigation/native';
+import React, { useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Button } from '../../components/atoms/Button';
+import { FormField } from '../../components/molecules/FormField';
+import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
-import React, { useState } from 'react';
-import { View, StyleSheet, Pressable, Alert } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { spacing } from '../../theme';
 import {
-    RootNavigationProp,
     ResetPasswordRouteProp,
+    RootNavigationProp,
 } from '../../types/navigation';
-import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
-import { FormField } from '../../components/molecules/FormField';
-import { Button } from '../../components/atoms/Button';
-import { Label } from '../../components/atoms/Label';
-import { colors, spacing, radii } from '../../theme';
 import {
+    getFirstError,
     validatePassword,
     validatePasswordConfirmation,
-    getFirstError,
 } from '../../utils/validation';
 
 export const ResetPasswordScreen: React.FC = () => {
@@ -77,24 +77,12 @@ export const ResetPasswordScreen: React.FC = () => {
     };
 
     const renderHeader = () => (
-        <View style={styles.header}>
-            <Pressable
-                onPress={() => navigation.goBack()}
-                style={styles.backButton}
-            >
-                <Label variant="title" style={styles.backIcon}>
-                    ‹
-                </Label>
-            </Pressable>
-            <View>
-                <Label variant="title" style={styles.title}>
-                    Redefinir senha
-                </Label>
-                <Label variant="caption" style={styles.subtitle}>
-                    Se o e-mail estiver cadastrado, você receberá instruções.
-                </Label>
-            </View>
-        </View>
+        <ScreenHeader
+            title="Redefinir senha"
+            subtitle="Informe o código recebido e sua nova senha."
+            onBack={() => navigation.goBack()}
+            backDisabled={isLoading}
+        />
     );
 
     return (
@@ -146,29 +134,6 @@ export const ResetPasswordScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-    header: {
-        width: '100%',
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-    },
-    backButton: {
-        paddingRight: spacing.md,
-        paddingVertical: spacing.xs,
-    },
-    backIcon: {
-        color: colors.text,
-        fontSize: 28,
-        lineHeight: 32,
-    },
-    title: {
-        fontWeight: '700',
-        color: colors.text,
-    },
-    subtitle: {
-        marginTop: spacing.xs,
-        color: colors.textSecondary,
-    },
     form: {
         width: '100%',
     },

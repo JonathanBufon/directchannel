@@ -1,14 +1,13 @@
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/RecoverAccessScreen.tsx
+import { useNavigation } from '@react-navigation/native';
+import React, { useState } from 'react';
+import { Alert, StyleSheet } from 'react-native';
+import { RecoverAccessForm } from '../../components/organisms/RecoverAccessForm';
+import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
-import React, { useState } from 'react';
-import { View, StyleSheet, Pressable, Alert } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { RootNavigationProp } from '../../types/navigation';
-import { CenteredTemplate } from '../../components/templates/CenteredTemplate';
-import { RecoverAccessForm } from '../../components/organisms/RecoverAccessForm';
-import { Label } from '../../components/atoms/Label';
-import { colors, spacing } from '../../theme';
 
 export const RecoverAccessScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -46,24 +45,12 @@ export const RecoverAccessScreen: React.FC = () => {
     };
 
     const renderHeader = () => (
-        <View style={styles.header}>
-            <Pressable
-                onPress={() => navigation.goBack()}
-                style={styles.backButton}
-            >
-                <Label variant="title" style={styles.backIcon}>
-                    ‹
-                </Label>
-            </Pressable>
-            <View>
-                <Label variant="title" style={styles.title}>
-                    Recuperar acesso
-                </Label>
-                <Label variant="caption" style={styles.subtitle}>
-                    Recupere o acesso à sua conta.
-                </Label>
-            </View>
-        </View>
+        <ScreenHeader
+            title="Recuperar acesso"
+            subtitle="Informe o e-mail associado à sua conta."
+            onBack={() => navigation.goBack()}
+            backDisabled={isLoading}
+        />
     );
 
     return (
@@ -77,28 +64,4 @@ export const RecoverAccessScreen: React.FC = () => {
     );
 };
 
-const styles = StyleSheet.create({
-    header: {
-        width: '100%',
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-    },
-    backButton: {
-        paddingRight: spacing.md,
-        paddingVertical: spacing.xs,
-    },
-    backIcon: {
-        color: colors.text,
-        fontSize: 28,
-        lineHeight: 32,
-    },
-    title: {
-        fontWeight: '700',
-        color: colors.text,
-    },
-    subtitle: {
-        marginTop: spacing.xs,
-        color: colors.textSecondary,
-    },
-});
+const styles = StyleSheet.create({});

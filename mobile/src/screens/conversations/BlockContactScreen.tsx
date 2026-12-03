@@ -1,17 +1,19 @@
+import { Icon } from '../../components/atoms/Icon';
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/conversations/BlockContactScreen.tsx
+import { useNavigation, useRoute } from '@react-navigation/native';
+import React, { useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Button } from '../../components/atoms/Button';
+import { Label } from '../../components/atoms/Label';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
-import React, { useState } from 'react';
-import { View, StyleSheet, Pressable, Alert } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { colors, radii, spacing } from '../../theme';
 import {
-    RootNavigationProp,
     BlockContactRouteProp,
+    RootNavigationProp,
 } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
-import { Label } from '../../components/atoms/Label';
-import { Button } from '../../components/atoms/Button';
-import { colors, spacing, radii } from '../../theme';
 
 export const BlockContactScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -54,26 +56,15 @@ export const BlockContactScreen: React.FC = () => {
     return (
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
-            <View style={styles.header}>
-                <Pressable
-                    onPress={() => navigation.goBack()}
-                    style={styles.backButton}
-                >
-                    <Label variant="title" style={styles.backIcon}>
-                        ‹
-                    </Label>
-                </Pressable>
-                <Label variant="title" style={styles.headerTitle}>
-                    Bloquear contato
-                </Label>
-            </View>
+            <ScreenHeader
+                title="Bloquear contato"
+                onBack={() => navigation.goBack()}
+            />
 
             {/* Card de Confirmação */}
             <View style={styles.card}>
                 <View style={styles.badge}>
-                    <Label variant="title" style={styles.badgeText}>
-                        BM
-                    </Label>
+                    <Icon name="ban" size={34} color={colors.error} />
                 </View>
 
                 <Label variant="title" style={styles.title}>
@@ -106,7 +97,7 @@ export const BlockContactScreen: React.FC = () => {
                     style={styles.cancelLink}
                 >
                     <Label variant="body" style={styles.cancelText}>
-                        Cancelar ›
+                        Cancelar
                     </Label>
                 </Pressable>
             </View>
@@ -115,24 +106,6 @@ export const BlockContactScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-    },
-    backButton: {
-        paddingRight: spacing.md,
-        paddingVertical: spacing.xs,
-    },
-    backIcon: {
-        color: colors.text,
-        fontSize: 28,
-        lineHeight: 32,
-    },
-    headerTitle: {
-        fontWeight: '700',
-        color: colors.text,
-    },
     card: {
         backgroundColor: colors.surface,
         padding: spacing.xl,
@@ -145,16 +118,11 @@ const styles = StyleSheet.create({
     badge: {
         width: 64,
         height: 64,
-        borderRadius: 32,
-        backgroundColor: '#FDEDEC',
+        borderRadius: radii.xl,
+        backgroundColor: colors.errorSurface,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: spacing.md,
-    },
-    badgeText: {
-        fontSize: 24,
-        color: colors.error,
-        fontWeight: '700',
     },
     title: {
         fontWeight: '700',

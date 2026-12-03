@@ -1,9 +1,8 @@
-
 import React from 'react';
 import {
     KeyboardAvoidingView,
-    ScrollView,
     Platform,
+    ScrollView,
     StyleSheet,
     View,
     ViewStyle,
@@ -31,13 +30,20 @@ export const CenteredTemplate: React.FC<CenteredTemplateProps> = ({
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             >
                 <ScrollView
-                    contentContainerStyle={[styles.scrollContent, containerStyle]}
+                    contentContainerStyle={[
+                        styles.scrollContent,
+                        containerStyle,
+                    ]}
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
-                    {header ? <View style={styles.headerContainer}>{header}</View> : null}
+                    {header ? (
+                        <View style={styles.headerContainer}>{header}</View>
+                    ) : null}
                     <View style={styles.bodyContainer}>{children}</View>
-                    {footer ? <View style={styles.footerContainer}>{footer}</View> : null}
+                    {footer ? (
+                        <View style={styles.footerContainer}>{footer}</View>
+                    ) : null}
                 </ScrollView>
             </KeyboardAvoidingView>
         </SafeAreaView>
@@ -56,6 +62,9 @@ const styles = StyleSheet.create({
         flexGrow: 1,
         justifyContent: 'center',
         paddingHorizontal: spacing.lg,
+        width: '100%',
+        maxWidth: 480,
+        alignSelf: 'center',
         paddingVertical: spacing.xl,
     },
     headerContainer: {
@@ -64,6 +73,11 @@ const styles = StyleSheet.create({
     },
     bodyContainer: {
         width: '100%',
+        backgroundColor: colors.surface,
+        padding: spacing.lg,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
     footerContainer: {
         marginTop: spacing.xl,

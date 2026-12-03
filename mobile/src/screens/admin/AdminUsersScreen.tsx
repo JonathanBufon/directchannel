@@ -1,14 +1,14 @@
-import React, { useCallback, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { RootNavigationProp } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
+import { useCallback, useState } from 'react';
 import { Button } from '../../components/atoms/Button';
 import { Input } from '../../components/atoms/Input';
 import { Label } from '../../components/atoms/Label';
 import { ApiRow } from '../../components/molecules/ApiRow';
 import { RemoteState } from '../../components/molecules/RemoteState';
-import { api } from '../../services/api';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { useRemote } from '../../hooks/useRemote';
+import { api } from '../../services/api';
+import { RootNavigationProp } from '../../types/navigation';
 export const AdminUsersScreen = () => {
     const navigation = useNavigation<RootNavigationProp>();
     const [search, setSearch] = useState(''),
@@ -22,12 +22,7 @@ export const AdminUsersScreen = () => {
         ),
     );
     return (
-        <ScreenTemplate title="Contas">
-            <Button
-                title="Voltar"
-                variant="secondary"
-                onPress={() => navigation.goBack()}
-            />
+        <ScreenTemplate title="Contas" onBack={() => navigation.goBack()}>
             <Input
                 placeholder="Buscar conta"
                 value={search}

@@ -1,23 +1,23 @@
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/profile/EditProfileScreen.tsx
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Pressable, Image, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { RootNavigationProp } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
-import { FormField } from '../../components/molecules/FormField';
+import React, { useEffect, useState } from 'react';
+import { Alert, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Label } from '../../components/atoms/Label';
-import { colors, spacing, radii } from '../../theme';
-import { getUserProfile } from '../../services/storage';
+import { FormField } from '../../components/molecules/FormField';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { sessionScope } from '../../services/api';
 import { cacheUser, refreshProfile } from '../../services/auth';
 import { errorMessage } from '../../services/http';
 import { capturePhoto, pickImageFromGallery } from '../../services/natives';
+import { colors, spacing } from '../../theme';
+import { RootNavigationProp } from '../../types/navigation';
 import {
+    getFirstError,
+    validateEmail,
     validateName,
     validateUsername,
-    validateEmail,
-    getFirstError,
 } from '../../utils/validation';
 
 export const EditProfileScreen: React.FC = () => {
@@ -120,19 +120,10 @@ export const EditProfileScreen: React.FC = () => {
     return (
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
-            <View style={styles.header}>
-                <Pressable
-                    onPress={() => navigation.goBack()}
-                    style={styles.backButton}
-                >
-                    <Label variant="title" style={styles.backIcon}>
-                        ‹
-                    </Label>
-                </Pressable>
-                <Label variant="title" style={styles.headerTitle}>
-                    Editar perfil
-                </Label>
-            </View>
+            <ScreenHeader
+                title="Editar perfil"
+                onBack={() => navigation.goBack()}
+            />
 
             {/* Editor do Avatar */}
             <View style={styles.avatarSection}>
@@ -154,6 +145,7 @@ export const EditProfileScreen: React.FC = () => {
                 <View style={styles.photoActions}>
                     <Button
                         title="Tirar foto"
+                        icon="camera"
                         variant="secondary"
                         isLoading={isLoadingPhoto}
                         onPress={handleTakePhoto}
@@ -161,6 +153,7 @@ export const EditProfileScreen: React.FC = () => {
                     />
                     <Button
                         title="Galeria"
+                        icon="file"
                         variant="secondary"
                         isLoading={isLoadingPhoto}
                         onPress={handlePickGallery}
@@ -216,7 +209,8 @@ export const EditProfileScreen: React.FC = () => {
                 </Label>
                 {/* Botão Salvar */}
                 <Button
-                    title="Salvar"
+                    title="Salvar alterações"
+                    icon="check"
                     disabled={!loaded}
                     variant="primary"
                     isLoading={isLoading}
@@ -230,7 +224,7 @@ export const EditProfileScreen: React.FC = () => {
                     style={styles.cancelLink}
                 >
                     <Label variant="body" style={styles.cancelText}>
-                        Cancelar ›
+                        Cancelar
                     </Label>
                 </Pressable>
             </View>
@@ -239,24 +233,6 @@ export const EditProfileScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-    },
-    backButton: {
-        paddingRight: spacing.md,
-        paddingVertical: spacing.xs,
-    },
-    backIcon: {
-        color: colors.text,
-        fontSize: 28,
-        lineHeight: 32,
-    },
-    headerTitle: {
-        fontWeight: '700',
-        color: colors.text,
-    },
     avatarSection: {
         alignItems: 'center',
         marginBottom: spacing.xl,

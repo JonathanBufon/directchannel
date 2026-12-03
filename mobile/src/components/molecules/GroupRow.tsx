@@ -1,98 +1,52 @@
-// mobile/src/components/molecules/GroupRow.tsx
-import React, { memo } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { memo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { colors, radii, spacing } from '../../theme';
+import { Avatar } from '../atoms/Avatar';
+import { Icon } from '../atoms/Icon';
 import { Label } from '../atoms/Label';
-import { colors, spacing, radii, dimensions } from '../../theme';
-
 export interface GroupData {
     id: string;
     name: string;
     memberCount: number;
 }
-
 export interface GroupRowProps {
     group: GroupData;
     onPress: (group: GroupData) => void;
 }
-
-export const GroupRow = memo<GroupRowProps>(({ group, onPress }) => {
-    // Extrai iniciais de até 2 palavras (ex: Equipe do projeto -> ED)
-    const words = group.name.trim().split(' ');
-    const initials = words.length > 1
-        ? `${words[0].charAt(0)}${words[1].charAt(0)}`.toUpperCase()
-        : group.name.slice(0, 2).toUpperCase();
-
-    return (
-        <Pressable
-            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-            onPress={() => onPress(group)}
-        >
-            <View style={styles.avatar}>
-                <Label variant="body" style={styles.avatarText}>
-                    {initials}
-                </Label>
-            </View>
-
-            <View style={styles.info}>
-                <Label variant="body" style={styles.name}>
-                    {group.name}
-                </Label>
-                <Label variant="caption" style={styles.memberCount}>
-                    {group.memberCount} participantes
-                </Label>
-            </View>
-
-            <Label variant="title" style={styles.chevron}>
-                ›
+export const GroupRow = memo<GroupRowProps>(({ group, onPress }) => (
+    <Pressable
+        accessibilityRole="button"
+        onPress={() => onPress(group)}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+        <Avatar name={group.name} group />
+        <View style={styles.text}>
+            <Label numberOfLines={1} style={styles.name}>
+                {group.name}
             </Label>
-        </Pressable>
-    );
-});
-
+            <Label variant="caption" style={styles.detail}>
+                {group.memberCount} participantes
+            </Label>
+        </View>
+        <Icon name="right" size={18} color={colors.textSecondary} />
+    </Pressable>
+));
 GroupRow.displayName = 'GroupRow';
-
 const styles = StyleSheet.create({
-    card: {
+    row: {
         flexDirection: 'row',
         alignItems: 'center',
+        padding: 14,
         backgroundColor: colors.surface,
-        padding: spacing.md,
-        borderRadius: radii.md,
         borderWidth: 1,
         borderColor: colors.border,
+        borderRadius: radii.lg,
+        gap: 12,
         marginBottom: spacing.sm,
-        minHeight: dimensions.minTouchArea,
+        minHeight: 80,
     },
-    pressed: {
-        opacity: 0.7,
-    },
-    avatar: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: colors.protection,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: spacing.md,
-    },
-    avatarText: {
-        color: colors.primary,
-        fontWeight: '700',
-    },
-    info: {
-        flex: 1,
-    },
-    name: {
-        fontWeight: '600',
-        color: colors.text,
-    },
-    memberCount: {
-        color: colors.textSecondary,
-        marginTop: 2,
-    },
-    chevron: {
-        color: colors.textSecondary,
-        fontSize: 22,
-        marginLeft: spacing.sm,
-    },
+    text: { flex: 1, minWidth: 0 },
+    name: { fontWeight: '600', fontSize: 14 },
+    detail: { marginTop: 3 },
+    pressed: { opacity: 0.7 },
 });

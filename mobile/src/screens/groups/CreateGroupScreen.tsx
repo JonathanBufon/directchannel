@@ -1,17 +1,19 @@
+import { Icon } from '../../components/atoms/Icon';
+import { ScreenHeader } from '../../components/molecules/ScreenHeader';
 // mobile/src/screens/groups/CreateGroupScreen.tsx
+import { useNavigation } from '@react-navigation/native';
+import React, { useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Button } from '../../components/atoms/Button';
+import { Input } from '../../components/atoms/Input';
+import { Label } from '../../components/atoms/Label';
+import { UserSearch } from '../../components/molecules/UserSearch';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/http';
-import { UserSearch } from '../../components/molecules/UserSearch';
+import { colors, radii, spacing } from '../../theme';
 import type { PublicUser } from '../../types/api';
-import React, { useState } from 'react';
-import { View, StyleSheet, Pressable, ScrollView, Alert } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { RootNavigationProp } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
-import { Label } from '../../components/atoms/Label';
-import { Input } from '../../components/atoms/Input';
-import { Button } from '../../components/atoms/Button';
-import { colors, spacing, radii } from '../../theme';
 
 export const CreateGroupScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -69,19 +71,10 @@ export const CreateGroupScreen: React.FC = () => {
     return (
         <ScreenTemplate scrollable>
             {/* Cabeçalho */}
-            <View style={styles.header}>
-                <Pressable
-                    onPress={() => navigation.goBack()}
-                    style={styles.backButton}
-                >
-                    <Label variant="title" style={styles.backIcon}>
-                        ‹
-                    </Label>
-                </Pressable>
-                <Label variant="title" style={styles.headerTitle}>
-                    Criar grupo
-                </Label>
-            </View>
+            <ScreenHeader
+                title="Criar grupo"
+                onBack={() => navigation.goBack()}
+            />
 
             {/* Campo: Nome do Grupo */}
             <View style={styles.fieldBox}>
@@ -89,6 +82,7 @@ export const CreateGroupScreen: React.FC = () => {
                     Nome do grupo
                 </Label>
                 <Input
+                    accessibilityLabel="Nome do grupo"
                     placeholder="Equipe do projeto"
                     value={groupName}
                     onChangeText={setGroupName}
@@ -110,6 +104,8 @@ export const CreateGroupScreen: React.FC = () => {
                     return (
                         <Pressable
                             key={contact.id}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: isSelected }}
                             onPress={() => toggleContact(String(contact.id))}
                             style={styles.contactRow}
                         >
@@ -122,12 +118,11 @@ export const CreateGroupScreen: React.FC = () => {
                                 ]}
                             >
                                 {isSelected ? (
-                                    <Label
-                                        variant="body"
-                                        style={styles.checkmark}
-                                    >
-                                        ✓
-                                    </Label>
+                                    <Icon
+                                        name="check"
+                                        color={colors.surface}
+                                        size={16}
+                                    />
                                 ) : null}
                             </View>
 
@@ -150,6 +145,7 @@ export const CreateGroupScreen: React.FC = () => {
             {/* Botão de Criação */}
             <Button
                 title="Criar grupo"
+                icon="group"
                 variant="primary"
                 isLoading={isLoading}
                 onPress={handleCreateGroup}
@@ -160,24 +156,6 @@ export const CreateGroupScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-    },
-    backButton: {
-        paddingRight: spacing.md,
-        paddingVertical: spacing.xs,
-    },
-    backIcon: {
-        color: colors.text,
-        fontSize: 28,
-        lineHeight: 32,
-    },
-    headerTitle: {
-        fontWeight: '700',
-        color: colors.text,
-    },
     fieldBox: {
         marginBottom: spacing.md,
     },
@@ -219,11 +197,6 @@ const styles = StyleSheet.create({
     checkboxUnselected: {
         borderColor: colors.border,
         backgroundColor: colors.surface,
-    },
-    checkmark: {
-        color: '#FFFFFF',
-        fontWeight: '700',
-        fontSize: 14,
     },
     contactInfo: {
         flex: 1,

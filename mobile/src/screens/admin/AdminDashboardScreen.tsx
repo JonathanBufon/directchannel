@@ -1,17 +1,18 @@
+import { Icon } from '../../components/atoms/Icon';
 // mobile/src/screens/admin/AdminDashboardScreen.tsx
+import { useNavigation } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Button } from '../../components/atoms/Button';
+import { Label } from '../../components/atoms/Label';
+import { RemoteState } from '../../components/molecules/RemoteState';
+import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
+import { useRemote } from '../../hooks/useRemote';
 import { api } from '../../services/api';
 import { logout } from '../../services/auth';
 import { errorMessage } from '../../services/http';
-import { useRemote } from '../../hooks/useRemote';
-import { RemoteState } from '../../components/molecules/RemoteState';
-import { Button } from '../../components/atoms/Button';
-import React, { useCallback, useState } from 'react';
-import { View, StyleSheet, Pressable, Alert } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { colors, dimensions, radii, spacing } from '../../theme';
 import { RootNavigationProp } from '../../types/navigation';
-import { ScreenTemplate } from '../../components/templates/ScreenTemplate';
-import { Label } from '../../components/atoms/Label';
-import { colors, spacing, radii, dimensions } from '../../theme';
 
 export const AdminDashboardScreen: React.FC = () => {
     const navigation = useNavigation<RootNavigationProp>();
@@ -98,9 +99,7 @@ export const AdminDashboardScreen: React.FC = () => {
                     <Label variant="body" style={styles.menuText}>
                         Gerenciar usuários
                     </Label>
-                    <Label variant="title" style={styles.chevron}>
-                        ›
-                    </Label>
+                    <Icon name="right" size={18} color={colors.textSecondary} />
                 </Pressable>
 
                 {/* 2. Analisar Denúncias (A04) */}
@@ -111,9 +110,7 @@ export const AdminDashboardScreen: React.FC = () => {
                     <Label variant="body" style={styles.menuText}>
                         Analisar denúncias
                     </Label>
-                    <Label variant="title" style={styles.chevron}>
-                        ›
-                    </Label>
+                    <Icon name="right" size={18} color={colors.textSecondary} />
                 </Pressable>
 
                 {/* 3. Configurações (A06) */}
@@ -124,9 +121,7 @@ export const AdminDashboardScreen: React.FC = () => {
                     <Label variant="body" style={styles.menuText}>
                         Configurações
                     </Label>
-                    <Label variant="title" style={styles.chevron}>
-                        ›
-                    </Label>
+                    <Icon name="right" size={18} color={colors.textSecondary} />
                 </Pressable>
 
                 {/* 4. Sair */}
@@ -138,9 +133,7 @@ export const AdminDashboardScreen: React.FC = () => {
                     <Label variant="body" style={styles.logoutText}>
                         Sair
                     </Label>
-                    <Label variant="title" style={styles.logoutChevron}>
-                        ›
-                    </Label>
+                    <Icon name="right" size={18} color={colors.textSecondary} />
                 </Pressable>
             </View>
         </ScreenTemplate>
@@ -208,16 +201,8 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         color: colors.text,
     },
-    chevron: {
-        color: colors.textSecondary,
-        fontSize: 22,
-    },
     logoutText: {
         fontWeight: '600',
         color: colors.error,
-    },
-    logoutChevron: {
-        color: colors.error,
-        fontSize: 22,
     },
 });
